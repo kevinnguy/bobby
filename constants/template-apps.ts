@@ -450,7 +450,8 @@ const styles = StyleSheet.create({
 
 function createStarterFiles(appName: string): Record<string, string> {
   return {
-    'index.jsx': `import { SafeAreaView, StyleSheet, Text, View } from "react-native";
+    'index.jsx': `import { StyleSheet, Text, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function MiniApp() {
   return (
@@ -494,7 +495,8 @@ const styles = StyleSheet.create({
 function createBoilerplateFiles(appName: string): Record<string, string> {
   return {
     'index.jsx': `import { useMemo, useState } from "react";
-import { Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { ActionRow } from "./ActionRow";
 import { MetricCard } from "./MetricCard";
 import projectData from "./project-data.json";

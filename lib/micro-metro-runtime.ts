@@ -2,6 +2,7 @@ import { Directory, File, Paths } from 'expo-file-system';
 import * as React from 'react';
 import * as ReactJsxRuntime from 'react/jsx-runtime';
 import * as ReactNative from 'react-native';
+import * as ReactNativeSafeAreaContext from 'react-native-safe-area-context';
 
 import {
   type GeneratedBundleArtifact,
@@ -99,6 +100,7 @@ export function evaluateGeneratedBundle(code: string): GeneratedRootComponent {
     react: React,
     'react/jsx-runtime': ReactJsxRuntime,
     'react-native': ReactNative,
+    'react-native-safe-area-context': ReactNativeSafeAreaContext,
     '@bobby/runtime': bobbyRuntime,
   };
   globalObject.__BOBBY_REGISTER_GENERATED_APP__ = (root) => {
