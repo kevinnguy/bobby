@@ -23,7 +23,10 @@ export default function AppLayout() {
         },
         headerTintColor: '#172026',
       })}>
-      <Stack.Screen name="index" options={{ title: 'Mini Apps' }} />
+      <Stack.Screen
+        name="index"
+        options={{ animationTypeForReplace: 'pop', title: 'Mini Apps' }}
+      />
       <Stack.Screen name="mini-app/[appId]" options={{ title: 'Mini App' }} />
       <Stack.Screen name="mini-app-viewer" options={{ headerShown: false }} />
       <Stack.Screen name="app-settings" options={{ title: 'App Settings' }} />
