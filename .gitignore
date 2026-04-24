@@ -36,6 +36,9 @@ yarn-error.*
 # typescript
 *.tsbuildinfo
 
+# Rust
+target/
+
 app-example
 
 # generated native folders

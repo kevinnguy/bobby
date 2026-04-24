@@ -17,6 +17,7 @@ export default function RootLayout() {
       <Stack>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="modal" options={{ presentation: 'modal', title: 'Modal' }} />
+        <Stack.Screen name="micro-metro" options={{ title: 'Micro Metro' }} />
       </Stack>
       <StatusBar style="auto" />
     </ThemeProvider>

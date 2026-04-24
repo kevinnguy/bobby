@@ -1,0 +1,28 @@
+[package]
+name = "micro_metro"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "micro_metro"
+path = "src/lib.rs"
+crate-type = ["rlib", "staticlib"]
+
+[[bin]]
+name = "micro-metro"
+path = "src/bin/micro-metro.rs"
+
+[dependencies]
+oxc_allocator = "0.104.0"
+oxc_ast = "0.104.0"
+oxc_ast_visit = "0.104.0"
+oxc_codegen = "0.104.0"
+oxc_parser = "0.104.0"
+oxc_resolver = "4"
+oxc_semantic = "0.104.0"
+oxc_span = "0.104.0"
+oxc_transformer = "0.104.0"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+thiserror = "1.0"

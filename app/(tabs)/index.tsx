@@ -22,6 +22,14 @@ export default function HomeScreen() {
         <HelloWave />
       </ThemedView>
       <ThemedView style={styles.stepContainer}>
+        <Link href="/micro-metro">
+          <Link.Trigger>
+            <ThemedText type="subtitle">Micro Metro</ThemedText>
+          </Link.Trigger>
+        </Link>
+        <ThemedText>Bundle a generated app fixture through the native Rust pipeline.</ThemedText>
+      </ThemedView>
+      <ThemedView style={styles.stepContainer}>
         <ThemedText type="subtitle">Step 1: Try it</ThemedText>
         <ThemedText>
           Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
