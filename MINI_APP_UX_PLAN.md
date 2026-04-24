@@ -2,7 +2,7 @@
 
 ## Goal
 
-Replace the Micro Metro-first developer screen with a mini-app workflow centered on created apps, chat-driven edits, direct rendering, and an escape hatch into the file editor.
+Replace the developer-oriented settings screen with a mini-app workflow centered on created apps, chat-driven edits, direct rendering, and an escape hatch into the file editor.
 
 ## Requirements
 
@@ -11,7 +11,7 @@ Replace the Micro Metro-first developer screen with a mini-app workflow centered
 - Selecting a mini-app opens a chat UI for that app.
 - Keep the mini-app codebase stored in `Documents/` so files remain editable and bundleable.
 - Add a play button in the chat screen navigation bar to bundle and render the selected mini-app.
-- Add a settings button next to play that opens the Micro Metro screen with the selected mini-app loaded.
+- Add a settings button next to play that opens the App Settings screen with the selected mini-app loaded.
 - Rendered mini-apps should appear in a container with a short status bar above the app.
 - The rendered status bar should read `Viewing - App name`.
 - Tapping the rendered status bar should navigate back to the selected mini-app chat screen.
@@ -25,7 +25,7 @@ Replace the Micro Metro-first developer screen with a mini-app workflow centered
 5. Add a mini-app chat route with placeholder chat state and composer UI.
 6. Add chat nav actions for render and settings.
 7. Add a rendered mini-app viewer route with a tappable `Viewing - App name` status bar.
-8. Update the Micro Metro screen to accept `appId` and load that app for direct file inspection and editing.
+8. Update the App Settings screen to accept `appId` and load that app for direct file inspection and editing.
 
 ## Future Work
 

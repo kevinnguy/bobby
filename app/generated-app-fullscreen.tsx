@@ -54,8 +54,8 @@ function useReturnToMicroMetroOnDirectForeground() {
           return;
         }
 
-        console.log('[generated-app]', 'Returning to Micro Metro after direct app foreground');
-        router.replace('/micro-metro');
+        console.log('[generated-app]', 'Returning to App Settings after direct app foreground');
+        router.replace('/app-settings');
       }, DIRECT_FOREGROUND_RETURN_DELAY_MS);
     });
 

@@ -13,7 +13,7 @@ export default function AppLayout() {
       <Stack.Screen name="index" options={{ title: 'Mini Apps' }} />
       <Stack.Screen name="mini-app/[appId]" options={{ title: 'Mini App' }} />
       <Stack.Screen name="mini-app-viewer" options={{ headerShown: false }} />
-      <Stack.Screen name="micro-metro" options={{ title: 'Mini App Settings' }} />
+      <Stack.Screen name="app-settings" options={{ title: 'App Settings' }} />
       <Stack.Screen name="generated-app" options={{ title: 'Rendered' }} />
     </Stack>
   );

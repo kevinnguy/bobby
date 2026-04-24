@@ -67,7 +67,7 @@ class GeneratedAppErrorBoundary extends Component<
         <ThemedView style={styles.emptyContainer}>
           <ThemedText type="title">Render Failed</ThemedText>
           <ThemedText>{this.state.error}</ThemedText>
-          <OpenMicroMetroButton />
+          <OpenAppSettingsButton />
         </ThemedView>
       );
     }
@@ -76,13 +76,13 @@ class GeneratedAppErrorBoundary extends Component<
   }
 }
 
-function OpenMicroMetroButton() {
+function OpenAppSettingsButton() {
   return (
     <Pressable
       accessibilityRole="button"
-      onPress={() => router.navigate('/micro-metro')}
+      onPress={() => router.navigate('/app-settings')}
       style={({ pressed }) => [styles.primaryAction, pressed && styles.buttonPressed]}>
-      <ThemedText style={styles.primaryActionText}>Open Micro Metro</ThemedText>
+      <ThemedText style={styles.primaryActionText}>Open App Settings</ThemedText>
     </Pressable>
   );
 }
@@ -154,7 +154,7 @@ export function GeneratedAppHost({ chrome = 'tab' }: GeneratedAppHostProps) {
               ? `Could not load ${requestedTemplate?.name ?? requestedAppId ?? 'generated app'}: ${loadError}`
               : 'No generated app is mounted yet.'}
         </ThemedText>
-        <OpenMicroMetroButton />
+        <OpenAppSettingsButton />
       </ThemedView>
     );
   }

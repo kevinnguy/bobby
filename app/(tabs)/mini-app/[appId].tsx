@@ -1,6 +1,7 @@
 import { Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -16,6 +17,8 @@ type ChatMessage = {
   text: string;
 };
 
+const CHAT_INPUT_SAFE_AREA_EDGES = ['bottom'] as const;
+
 function searchParamToString(value: string | string[] | undefined): string | null {
   if (Array.isArray(value)) {
     return value[0] ?? null;
@@ -28,8 +31,8 @@ function miniAppViewerPath(appId: string): `/mini-app-viewer?appId=${string}` {
   return `/mini-app-viewer?appId=${encodeURIComponent(appId)}`;
 }
 
-function microMetroSettingsPath(appId: string): `/micro-metro?appId=${string}` {
-  return `/micro-metro?appId=${encodeURIComponent(appId)}`;
+function appSettingsPath(appId: string): `/app-settings?appId=${string}` {
+  return `/app-settings?appId=${encodeURIComponent(appId)}`;
 }
 
 export default function MiniAppChatScreen() {
@@ -73,7 +76,7 @@ export default function MiniAppChatScreen() {
       return;
     }
 
-    router.push(microMetroSettingsPath(project.id));
+    router.push(appSettingsPath(project.id));
   }, [project]);
 
   const renderMiniApp = useCallback(async () => {
@@ -199,7 +202,7 @@ export default function MiniAppChatScreen() {
         ) : null}
       </ScrollView>
 
-      <View style={styles.composer}>
+      <SafeAreaView edges={CHAT_INPUT_SAFE_AREA_EDGES} style={styles.composer}>
         <TextInput
           autoCapitalize="sentences"
           multiline
@@ -220,7 +223,7 @@ export default function MiniAppChatScreen() {
           ]}>
           <ThemedText style={styles.sendButtonText}>Send</ThemedText>
         </Pressable>
-      </View>
+      </SafeAreaView>
     </ThemedView>
   );
 }
