@@ -7,9 +7,11 @@ import { ThemedView } from '@/components/themed-view';
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import {
   MINI_APP_CREATE_TEMPLATES,
+  type MiniAppCreateTemplate,
+} from '@/constants/template-apps';
+import {
   createMiniAppProject,
   seedMiniAppProjects,
-  type MiniAppCreateTemplate,
   type MiniAppProject,
 } from '@/lib/mini-app-projects';
 

@@ -1,4 +1,4 @@
-export type MicroMetroGeneratedAppTemplate = {
+export type TemplateApp = {
   id: string;
   name: string;
   description: string;
@@ -6,7 +6,17 @@ export type MicroMetroGeneratedAppTemplate = {
   files: Record<string, string>;
 };
 
-export const MICRO_METRO_GENERATED_APPS: MicroMetroGeneratedAppTemplate[] = [
+export type MiniAppCreateTemplate = {
+  id: string;
+  name: string;
+  description: string;
+  preview: string;
+  entryFile: string;
+  defaultName: (index: number) => string;
+  createFiles: (appName: string) => Record<string, string>;
+};
+
+export const TEMPLATE_APPS: TemplateApp[] = [
   {
     id: 'todo-list',
     name: 'Todo List',
@@ -438,7 +448,409 @@ const styles = StyleSheet.create({
   },
 ];
 
-export function generatedAppManifest(template: MicroMetroGeneratedAppTemplate): string {
+function createStarterFiles(appName: string): Record<string, string> {
+  return {
+    'index.jsx': `import { SafeAreaView, StyleSheet, Text, View } from "react-native";
+
+export default function MiniApp() {
+  return (
+    <SafeAreaView style={styles.safeArea}>
+      <View style={styles.screen}>
+        <Text style={styles.title}>${appName}</Text>
+        <Text style={styles.subtitle}>Ready to edit.</Text>
+      </View>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safeArea: {
+    backgroundColor: "#f6f8fa",
+    flex: 1
+  },
+  screen: {
+    alignItems: "center",
+    flex: 1,
+    gap: 8,
+    justifyContent: "center",
+    padding: 20
+  },
+  title: {
+    color: "#172026",
+    fontSize: 28,
+    fontWeight: "800",
+    textAlign: "center"
+  },
+  subtitle: {
+    color: "#53606b",
+    fontSize: 16,
+    textAlign: "center"
+  }
+});
+`,
+  };
+}
+
+function createBoilerplateFiles(appName: string): Record<string, string> {
+  return {
+    'index.jsx': `import { useMemo, useState } from "react";
+import { Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActionRow } from "./ActionRow";
+import { MetricCard } from "./MetricCard";
+import projectData from "./project-data.json";
+import { palette, spacing } from "./theme";
+
+export default function BoilerplateApp() {
+  const [query, setQuery] = useState("");
+  const [completedActions, setCompletedActions] = useState({});
+
+  const visibleActions = useMemo(
+    function filterActions() {
+      const normalizedQuery = query.trim().toLowerCase();
+      if (!normalizedQuery) {
+        return projectData.actions;
+      }
+
+      return projectData.actions.filter(function matchesAction(action) {
+        return (
+          action.title.toLowerCase().includes(normalizedQuery) ||
+          action.owner.toLowerCase().includes(normalizedQuery)
+        );
+      });
+    },
+    [query]
+  );
+
+  const completedCount = Object.values(completedActions).filter(Boolean).length;
+
+  function toggleAction(id) {
+    setCompletedActions(function update(current) {
+      return {
+        ...current,
+        [id]: !current[id]
+      };
+    });
+  }
+
+  function clearCompleted() {
+    setCompletedActions({});
+  }
+
+  return (
+    <SafeAreaView style={styles.safeArea}>
+      <View style={styles.screen}>
+        <View style={styles.hero}>
+          <Text style={styles.eyebrow}>Boilerplate</Text>
+          <Text style={styles.title}>${appName}</Text>
+          <Text style={styles.subtitle}>{projectData.summary}</Text>
+        </View>
+
+        <View style={styles.metrics}>
+          {projectData.metrics.map(function renderMetric(metric) {
+            return <MetricCard key={metric.label} metric={metric} />;
+          })}
+        </View>
+
+        <View style={styles.searchPanel}>
+          <Text style={styles.sectionTitle}>Actions</Text>
+          <TextInput
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Search by title or owner"
+            placeholderTextColor={palette.muted}
+            style={styles.searchInput}
+          />
+        </View>
+
+        <ScrollView style={styles.actionList} contentContainerStyle={styles.actionListContent}>
+          {visibleActions.map(function renderAction(action) {
+            return (
+              <ActionRow
+                key={action.id}
+                action={action}
+                completed={Boolean(completedActions[action.id])}
+                onToggle={toggleAction}
+              />
+            );
+          })}
+        </ScrollView>
+
+        <Pressable onPress={clearCompleted} style={styles.footerAction}>
+          <Text style={styles.footerActionText}>
+            {completedCount === 0 ? "No actions completed" : "Reset completed actions"}
+          </Text>
+        </Pressable>
+      </View>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safeArea: {
+    backgroundColor: palette.background,
+    flex: 1
+  },
+  screen: {
+    backgroundColor: palette.background,
+    flex: 1,
+    gap: spacing.medium,
+    padding: spacing.medium
+  },
+  hero: {
+    backgroundColor: palette.ink,
+    borderRadius: 8,
+    gap: 8,
+    padding: 18
+  },
+  eyebrow: {
+    color: palette.accentSoft,
+    fontSize: 12,
+    fontWeight: "800",
+    textTransform: "uppercase"
+  },
+  title: {
+    color: "#ffffff",
+    fontSize: 28,
+    fontWeight: "800"
+  },
+  subtitle: {
+    color: "#d9e8ee",
+    fontSize: 15,
+    lineHeight: 21
+  },
+  metrics: {
+    flexDirection: "row",
+    gap: spacing.small
+  },
+  searchPanel: {
+    gap: spacing.small
+  },
+  sectionTitle: {
+    color: palette.ink,
+    fontSize: 18,
+    fontWeight: "800"
+  },
+  searchInput: {
+    backgroundColor: "#ffffff",
+    borderColor: palette.border,
+    borderRadius: 8,
+    borderWidth: 1,
+    color: palette.ink,
+    minHeight: 44,
+    paddingHorizontal: 12
+  },
+  actionList: {
+    flex: 1
+  },
+  actionListContent: {
+    gap: spacing.small,
+    paddingBottom: spacing.small
+  },
+  footerAction: {
+    alignItems: "center",
+    backgroundColor: palette.accent,
+    borderRadius: 8,
+    minHeight: 44,
+    justifyContent: "center"
+  },
+  footerActionText: {
+    color: "#ffffff",
+    fontWeight: "800"
+  }
+});
+`,
+    'MetricCard.jsx': `import { StyleSheet, Text, View } from "react-native";
+import { palette } from "./theme";
+
+export function MetricCard({ metric }) {
+  return (
+    <View style={styles.card}>
+      <Text style={styles.value}>{metric.value}</Text>
+      <Text style={styles.label}>{metric.label}</Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: {
+    backgroundColor: "#ffffff",
+    borderColor: palette.border,
+    borderRadius: 8,
+    borderWidth: 1,
+    flex: 1,
+    gap: 4,
+    padding: 12
+  },
+  value: {
+    color: palette.ink,
+    fontSize: 24,
+    fontWeight: "800"
+  },
+  label: {
+    color: palette.muted,
+    fontSize: 12,
+    fontWeight: "700",
+    textTransform: "uppercase"
+  }
+});
+`,
+    'ActionRow.jsx': `import { Pressable, StyleSheet, Text, View } from "react-native";
+import { palette } from "./theme";
+
+export function ActionRow({ action, completed, onToggle }) {
+  return (
+    <Pressable
+      onPress={function handlePress() {
+        onToggle(action.id);
+      }}
+      style={[styles.row, completed && styles.rowCompleted]}>
+      <View style={styles.content}>
+        <Text style={[styles.title, completed && styles.completedText]}>{action.title}</Text>
+        <Text style={styles.meta}>{action.owner} - {action.due}</Text>
+      </View>
+      <View style={[styles.statusPill, completed && styles.statusPillDone]}>
+        <Text style={[styles.statusText, completed && styles.statusTextDone]}>
+          {completed ? "Done" : action.priority}
+        </Text>
+      </View>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: {
+    alignItems: "center",
+    backgroundColor: "#ffffff",
+    borderColor: palette.border,
+    borderRadius: 8,
+    borderWidth: 1,
+    flexDirection: "row",
+    gap: 12,
+    minHeight: 72,
+    paddingHorizontal: 12,
+    paddingVertical: 10
+  },
+  rowCompleted: {
+    backgroundColor: "#edf7f0",
+    borderColor: "#b8d8c1"
+  },
+  content: {
+    flex: 1,
+    gap: 4
+  },
+  title: {
+    color: palette.ink,
+    fontSize: 15,
+    fontWeight: "800"
+  },
+  completedText: {
+    color: "#3a7a4a",
+    textDecorationLine: "line-through"
+  },
+  meta: {
+    color: palette.muted,
+    fontSize: 13
+  },
+  statusPill: {
+    backgroundColor: "#f1f4f7",
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 6
+  },
+  statusPillDone: {
+    backgroundColor: "#d5eddc"
+  },
+  statusText: {
+    color: palette.ink,
+    fontSize: 12,
+    fontWeight: "800"
+  },
+  statusTextDone: {
+    color: "#2f6f3d"
+  }
+});
+`,
+    'theme.js': `export const palette = {
+  accent: "#0a7ea4",
+  accentSoft: "#9bd8ea",
+  background: "#eef3f6",
+  border: "#d0d7de",
+  ink: "#172026",
+  muted: "#647380"
+};
+
+export const spacing = {
+  small: 8,
+  medium: 16,
+  large: 24
+};
+`,
+    'project-data.json': `{
+  "summary": "A realistic mini-app shell with filtering, reusable components, local state, shared theme values, and JSON data imports.",
+  "metrics": [
+    {
+      "label": "Open",
+      "value": "12"
+    },
+    {
+      "label": "Done",
+      "value": "7"
+    },
+    {
+      "label": "Risk",
+      "value": "Low"
+    }
+  ],
+  "actions": [
+    {
+      "id": "ship-preview",
+      "title": "Ship a preview build",
+      "owner": "Maya",
+      "due": "Today",
+      "priority": "High"
+    },
+    {
+      "id": "review-copy",
+      "title": "Review empty states",
+      "owner": "Jon",
+      "due": "Tomorrow",
+      "priority": "Med"
+    },
+    {
+      "id": "test-widget",
+      "title": "Test widget launch",
+      "owner": "Ari",
+      "due": "Friday",
+      "priority": "Med"
+    }
+  ]
+}
+`,
+  };
+}
+
+export const MINI_APP_CREATE_TEMPLATES: MiniAppCreateTemplate[] = [
+  {
+    id: 'blank',
+    name: 'Blank App',
+    description: 'A minimal editable app with a safe-area root and centered content.',
+    preview: 'Single screen with safe-area layout, stable flex sizing, and centered title.',
+    entryFile: 'index.jsx',
+    defaultName: (index) => `Mini App ${index}`,
+    createFiles: createStarterFiles,
+  },
+  {
+    id: 'boilerplate',
+    name: 'Boilerplate App',
+    description: 'A complete dashboard example with components, data, state, and theme files.',
+    preview: 'Dashboard shell with metrics, search, action rows, JSON imports, and shared styling.',
+    entryFile: 'index.jsx',
+    defaultName: (index) => `Boilerplate App ${index}`,
+    createFiles: createBoilerplateFiles,
+  },
+];
+
+export function templateAppManifest(template: TemplateApp): string {
   return `${JSON.stringify(
     {
       id: template.id,

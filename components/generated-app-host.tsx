@@ -11,7 +11,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { MICRO_METRO_GENERATED_APPS } from '@/constants/micro-metro-generated-apps';
+import { TEMPLATE_APPS } from '@/constants/template-apps';
 import { useMicroMetroRenderState } from '@/lib/micro-metro-render-state';
 import {
   evaluateGeneratedBundle,
@@ -95,7 +95,7 @@ export function GeneratedAppHost({ chrome = 'tab' }: GeneratedAppHostProps) {
   const [loadingAppId, setLoadingAppId] = useState<string | null>(null);
 
   const requestedTemplate = useMemo(
-    () => MICRO_METRO_GENERATED_APPS.find((template) => template.id === requestedAppId) ?? null,
+    () => TEMPLATE_APPS.find((template) => template.id === requestedAppId) ?? null,
     [requestedAppId]
   );
   const visibleApp =
