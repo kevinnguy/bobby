@@ -38,7 +38,7 @@ Bundling path:
 
 The Rust bundler handles local graph traversal, JSON modules, static `require("...")`, ESM import/export lowering, deterministic module IDs, structured diagnostics, and a small JS runtime wrapper. Dynamic requires and unsupported external packages are rejected.
 
-Whitelisted runtime externals are provided from `lib/micro-metro-runtime.ts`: `react`, `react/jsx-runtime`, `react-native`, `react-native-safe-area-context`, and `@bobby/runtime`.
+Whitelisted runtime externals are provided from `lib/micro-metro-runtime.ts`: `react`, `react/jsx-runtime`, `react-native`, `react-native-safe-area-context`, `expo-haptics`, and `@bobby/runtime`.
 
 ## Template Source Files
 
@@ -62,3 +62,9 @@ Deep links:
 ## Widget Flow
 
 The WidgetKit extension lives in `widgets/ios/BobbyGeneratedAppWidget`. It reads `mini-apps.json` from the app group, exposes those apps through an `AppIntent`, and opens `bobby://generated-app-fullscreen?appId=<id>` when tapped. Bobby refreshes the widget catalog when mini-app projects are listed, seeded, created, or updated.
+
+## Rebuild Notes
+
+Tell the user to rerun `npm run ios` when changes need a new native app build. This includes edits to `native/micro-metro`, `modules/micro-metro-ios`, `ios`, `widgets/ios`, Expo config plugins, `app.json` native settings, native dependencies, or host-provided native-module externals in `lib/micro-metro-runtime.ts`.
+
+Template-only changes in `constants/template-apps.ts` usually work with the running development build after Metro refreshes. New template IDs will seed on next app launch/focus. Existing seeded template files are not overwritten because `seedMiniAppProjects(false)` is used, so tell the user to reset/delete/overwrite the generated app directory when they need an existing template's files to update.

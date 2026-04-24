@@ -39,6 +39,7 @@ The generated bundle receives these whitelisted externals from Bobby:
 - `react/jsx-runtime`
 - `react-native`
 - `react-native-safe-area-context`
+- `expo-haptics`
 - `@bobby/runtime`
 
 Unsupported package imports and dynamic `require(...)` calls fail with structured diagnostics.
