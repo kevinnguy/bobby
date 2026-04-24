@@ -8,8 +8,12 @@ public final class MicroMetroModule: Module {
   public func definition() -> ModuleDefinition {
     Name("MicroMetro")
 
-    AsyncFunction("bundleProject") { (projectRoot: String, entryFile: String?) -> [String: Any] in
-      let response = try MicroMetroBridge.bundleProject(projectRoot, entryFile: entryFile)
+    AsyncFunction("bundleProject") { (projectRoot: String, entryFile: String?, externalModules: [String]?) -> [String: Any] in
+      let response = try MicroMetroBridge.bundleProject(
+        projectRoot,
+        entryFile: entryFile,
+        externalModules: externalModules
+      )
       guard let result = response as? [String: Any] else {
         throw Exception(name: "MicroMetroInvalidResponse", description: "micro_metro returned an invalid response")
       }

@@ -20,6 +20,12 @@ extern "C" {
 // micro_metro_string_free.
 char *micro_metro_bundle_project(const char *project_root, const char *entry_file);
 
+// Bundles a generated React Native project with an explicit JSON array of
+// external module specifiers. Pass null to use the default external list.
+char *micro_metro_bundle_project_with_externals(const char *project_root,
+                                                const char *entry_file,
+                                                const char *externals_json);
+
 // Frees a string returned by micro_metro_bundle_project.
 void micro_metro_string_free(char *ptr);
 

@@ -40,7 +40,11 @@ export type MicroMetroBundleResponse = {
 };
 
 type MicroMetroNativeModule = {
-  bundleProject(projectRoot: string, entryFile?: string | null): Promise<MicroMetroBundleResponse>;
+  bundleProject(
+    projectRoot: string,
+    entryFile?: string | null,
+    externalModules?: string[] | null
+  ): Promise<MicroMetroBundleResponse>;
   reloadGeneratedAppWidgets?: () => Promise<void>;
 };
 
@@ -60,9 +64,10 @@ function requireMicroMetro(): MicroMetroNativeModule {
 
 export function bundleProject(
   projectRoot: string,
-  entryFile: string | null = 'index.tsx'
+  entryFile: string | null = 'index.tsx',
+  externalModules: string[] | null = null
 ): Promise<MicroMetroBundleResponse> {
-  return requireMicroMetro().bundleProject(projectRoot, entryFile);
+  return requireMicroMetro().bundleProject(projectRoot, entryFile, externalModules);
 }
 
 export function reloadGeneratedAppWidgets(): Promise<void> {

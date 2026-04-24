@@ -8,17 +8,41 @@ typedef NS_ENUM(NSInteger, MicroMetroBridgeErrorCode) {
   MicroMetroBridgeErrorNilResponse = 1,
   MicroMetroBridgeErrorInvalidUtf8 = 2,
   MicroMetroBridgeErrorInvalidJson = 3,
+  MicroMetroBridgeErrorInvalidExternalModules = 4,
 };
 
 @implementation MicroMetroBridge
 
 + (nullable NSDictionary *)bundleProject:(NSString *)projectRoot
                                 entryFile:(nullable NSString *)entryFile
+                          externalModules:(nullable NSArray<NSString *> *)externalModules
                                     error:(NSError *_Nullable *_Nullable)error
 {
   const char *root = [projectRoot UTF8String];
   const char *entry = entryFile != nil ? [entryFile UTF8String] : NULL;
-  char *rawResponse = micro_metro_bundle_project(root, entry);
+  NSString *externalModulesJson = nil;
+
+  if (externalModules != nil) {
+    NSError *externalModulesError = nil;
+    NSData *externalModulesData = [NSJSONSerialization dataWithJSONObject:externalModules
+                                                                  options:0
+                                                                    error:&externalModulesError];
+    if (externalModulesData == nil) {
+      if (error != NULL) {
+        *error = externalModulesError ?: [NSError errorWithDomain:MicroMetroBridgeErrorDomain
+                                                             code:MicroMetroBridgeErrorInvalidExternalModules
+                                                         userInfo:@{
+                                                           NSLocalizedDescriptionKey : @"externalModules could not be serialized"
+                                                         }];
+      }
+      return nil;
+    }
+
+    externalModulesJson = [[NSString alloc] initWithData:externalModulesData encoding:NSUTF8StringEncoding];
+  }
+
+  const char *externals = externalModulesJson != nil ? [externalModulesJson UTF8String] : NULL;
+  char *rawResponse = micro_metro_bundle_project_with_externals(root, entry, externals);
 
   if (rawResponse == NULL) {
     if (error != NULL) {

@@ -8,6 +8,7 @@ use serde::Serialize;
 use crate::diagnostics::{DiagnosticCode, MicroMetroDiagnostic};
 use crate::graph::{GraphConfig, GraphDependencyTarget, ModuleGraph};
 use crate::project::Project;
+use crate::resolver::ResolveConfig;
 use crate::serialize::SerializerConfig;
 
 #[derive(Debug, Serialize)]
@@ -50,12 +51,27 @@ pub extern "C" fn micro_metro_bundle_project(
     project_root: *const c_char,
     entry_file: *const c_char,
 ) -> *mut c_char {
+    micro_metro_bundle_project_with_externals(project_root, entry_file, std::ptr::null())
+}
+
+/// Bundle a generated project into JavaScript with an explicit external module
+/// allowlist encoded as a JSON string array.
+#[no_mangle]
+pub extern "C" fn micro_metro_bundle_project_with_externals(
+    project_root: *const c_char,
+    entry_file: *const c_char,
+    externals_json: *const c_char,
+) -> *mut c_char {
     response_to_c_string(
         match read_c_string(project_root, "projectRoot").and_then(|project_root| {
-            read_c_string(entry_file, "entryFile").map(|entry| (project_root, entry))
+            read_c_string(entry_file, "entryFile")
+                .and_then(|entry| {
+                    read_externals(externals_json).map(|externals| (entry, externals))
+                })
+                .map(|(entry, externals)| (project_root, entry, externals))
         }) {
-            Ok((project_root, entry_file)) => catch_unwind(AssertUnwindSafe(|| {
-                bundle_project(project_root, entry_file)
+            Ok((project_root, entry_file, externals)) => catch_unwind(AssertUnwindSafe(|| {
+                bundle_project(project_root, entry_file, externals)
             }))
             .unwrap_or_else(|_| error_response("Rust bundler panicked")),
             Err(response) => response,
@@ -75,10 +91,15 @@ pub extern "C" fn micro_metro_string_free(ptr: *mut c_char) {
     }
 }
 
-fn bundle_project(project_root: String, entry_file: String) -> BundleResponse {
+fn bundle_project(
+    project_root: String,
+    entry_file: String,
+    externals: Option<Vec<String>>,
+) -> BundleResponse {
     let project = Project::new(project_root);
+    let graph_config = graph_config(externals);
 
-    match project.build_graph(&entry_file, GraphConfig::default()) {
+    match project.build_graph(&entry_file, graph_config) {
         Ok(graph) => match crate::serialize::serialize_graph(&graph, SerializerConfig::default()) {
             Ok(bundle) => BundleResponse {
                 ok: true,
@@ -99,6 +120,20 @@ fn bundle_project(project_root: String, entry_file: String) -> BundleResponse {
             diagnostics: error.diagnostics(),
             modules: vec![],
         },
+    }
+}
+
+fn graph_config(externals: Option<Vec<String>>) -> GraphConfig {
+    let Some(externals) = externals else {
+        return GraphConfig::default();
+    };
+
+    GraphConfig {
+        resolve: ResolveConfig {
+            externals,
+            ..ResolveConfig::default()
+        },
+        ..GraphConfig::default()
     }
 }
 
@@ -140,6 +175,17 @@ fn read_c_string(ptr: *const c_char, label: &str) -> Result<String, BundleRespon
         .to_str()
         .map(|value| value.to_string())
         .map_err(|_| error_response(format!("{label} is not valid UTF-8")))
+}
+
+fn read_externals(ptr: *const c_char) -> Result<Option<Vec<String>>, BundleResponse> {
+    if ptr.is_null() {
+        return Ok(None);
+    }
+
+    let raw = read_c_string(ptr, "externalModules")?;
+    serde_json::from_str::<Vec<String>>(&raw)
+        .map(Some)
+        .map_err(|error| error_response(format!("externalModules is not a string array: {error}")))
 }
 
 fn response_to_c_string(response: BundleResponse) -> *mut c_char {

@@ -27,13 +27,13 @@ Each project has:
 
 Bundling starts in `lib/mini-app-bundler.ts`:
 
-1. `bundleMiniAppProject(project)` calls `bundleProject(project.nativeRoot, project.entryFile)`.
+1. `bundleMiniAppProject(project)` calls `bundleProject(project.nativeRoot, project.entryFile, HOST_EXTERNAL_MODULE_SPECIFIERS)`.
 2. `modules/micro-metro-ios` bridges that call into the Rust crate at `native/micro-metro`.
 3. Rust builds a module graph, transforms TypeScript/JSX with Oxc, lowers supported ESM syntax, serializes a local module registry, and returns `{ ok, code, diagnostics, modules }`.
 4. Bobby saves successful bundles and evaluates them through `lib/micro-metro-runtime.ts`.
 5. `components/generated-app-host.tsx` mounts the generated root component from shared render state or from the latest saved bundle.
 
-The generated bundle receives package-level externals from Bobby. Exact dependency names listed in `package.json` are provided through `lib/micro-metro-runtime.ts`, along with `react/jsx-runtime` and `@bobby/runtime`.
+The generated bundle receives package-level externals from Bobby. Exact dependency names listed in `package.json` are generated into `lib/host-external-modules.generated.ts`, along with `react/jsx-runtime`; `@bobby/runtime` is added by `lib/micro-metro-runtime.ts`.
 
 Unsupported package imports and dynamic `require(...)` calls fail with structured diagnostics.
 
@@ -94,6 +94,14 @@ Run lint:
 ```bash
 npm run lint
 ```
+
+Regenerate the host external map after dependency changes:
+
+```bash
+npm run generate:host-externals
+```
+
+This also runs automatically before `npm start`, `npm run ios`, `npm run android`, `npm run web`, and `npm run lint`.
 
 Run Rust Micro Metro tests:
 

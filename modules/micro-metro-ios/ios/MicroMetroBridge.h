@@ -6,8 +6,9 @@ NS_ASSUME_NONNULL_BEGIN
 
 + (nullable NSDictionary *)bundleProject:(NSString *)projectRoot
                                 entryFile:(nullable NSString *)entryFile
+                          externalModules:(nullable NSArray<NSString *> *)externalModules
                                     error:(NSError *_Nullable *_Nullable)error
-    NS_SWIFT_NAME(bundleProject(_:entryFile:));
+    NS_SWIFT_NAME(bundleProject(_:entryFile:externalModules:));
 
 @end
 

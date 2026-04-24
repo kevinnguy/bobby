@@ -168,9 +168,7 @@ fn records_local_dependency_targets() {
 }
 
 #[test]
-fn allows_bobby_provided_native_module_externals() {
-    let resolver = SourceResolver::new(ResolveConfig::default());
-    let importer = fixture_path(&["tests", "fixtures", "hello_app", "index.tsx"]);
+fn allows_configured_host_dependency_externals() {
     let expected_externals = [
         "@expo/vector-icons",
         "@react-navigation/bottom-tabs",
@@ -210,6 +208,14 @@ fn allows_bobby_provided_native_module_externals() {
         "react-native-worklets",
         "@bobby/runtime",
     ];
+    let resolver = SourceResolver::new(ResolveConfig {
+        externals: expected_externals
+            .iter()
+            .map(|specifier| specifier.to_string())
+            .collect(),
+        ..ResolveConfig::default()
+    });
+    let importer = fixture_path(&["tests", "fixtures", "hello_app", "index.tsx"]);
 
     assert_eq!(
         resolver.config().externals,

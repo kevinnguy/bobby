@@ -3,8 +3,12 @@
   "main": "expo-router/entry",
   "version": "1.0.0",
   "scripts": {
+    "generate:host-externals": "node ./scripts/generate-host-externals.js",
+    "prestart": "node ./scripts/generate-host-externals.js",
     "start": "expo start",
+    "preandroid": "node ./scripts/generate-host-externals.js",
     "android": "expo run:android",
+    "preios": "node ./scripts/generate-host-externals.js",
     "ios": "expo run:ios",
     "ios:ensure-widget": "node ./scripts/ensure-ios-widget-target.js",
     "web": "expo start --web",

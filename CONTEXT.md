@@ -32,13 +32,13 @@ Generated mini-apps are bundled on device by the native Rust `micro_metro` crate
 Bundling path:
 
 1. `bundleMiniAppProject(project)` in `lib/mini-app-bundler.ts`.
-2. `bundleProject(project.nativeRoot, project.entryFile)` in the iOS module wrapper.
-3. Native `micro_metro_bundle_project(project_root, entry_file)` builds the graph, serializes the bundle, and returns `{ ok, code, diagnostics, modules }`.
+2. `bundleProject(project.nativeRoot, project.entryFile, HOST_EXTERNAL_MODULE_SPECIFIERS)` in the iOS module wrapper.
+3. Native Micro Metro receives the entry and external-module specifiers, builds the graph, serializes the bundle, and returns `{ ok, code, diagnostics, modules }`.
 4. Successful code is saved under `Documents/generated-bundles/<app-id>/`, including `latest.bundle.js`.
 
 The Rust bundler handles local graph traversal, JSON modules, static `require("...")`, ESM import/export lowering, deterministic module IDs, structured diagnostics, and a small JS runtime wrapper. Dynamic requires and unsupported external packages are rejected.
 
-Whitelisted runtime externals are provided from `lib/micro-metro-runtime.ts`. Exact dependency names listed in `package.json` are exposed as package-level externals, plus `react/jsx-runtime` and `@bobby/runtime`.
+Whitelisted runtime externals are provided from `lib/micro-metro-runtime.ts`. Exact dependency names listed in `package.json` are generated into `lib/host-external-modules.generated.ts`, plus `react/jsx-runtime`; `@bobby/runtime` is added manually. `HOST_EXTERNAL_MODULE_SPECIFIERS` is passed to native Micro Metro at bundle time so the Rust resolver does not need manual dependency-list edits.
 
 ## Template Source Files
 
@@ -65,6 +65,8 @@ The WidgetKit extension lives in `widgets/ios/BobbyGeneratedAppWidget`. It reads
 
 ## Rebuild Notes
 
-Tell the user to rerun `npm run ios` when changes need a new native app build. This includes edits to `native/micro-metro`, `modules/micro-metro-ios`, `ios`, `widgets/ios`, Expo config plugins, `app.json` native settings, native dependencies, or host-provided native-module externals in `lib/micro-metro-runtime.ts`.
+Tell the user to rerun `npm run ios` when changes need a new native app build. This includes edits to `native/micro-metro`, `modules/micro-metro-ios`, `ios`, `widgets/ios`, Expo config plugins, `app.json` native settings, or newly added dependencies that include native code.
+
+When dependencies are added to `package.json`, run `npm run generate:host-externals` or any npm script that triggers it automatically (`start`, `ios`, `android`, `web`, or `lint`). This updates `lib/host-external-modules.generated.ts`, which is the static-import map Metro needs before generated mini-apps can import the new dependency by exact package name.
 
 Template-only changes in `constants/template-apps.ts` usually work with the running development build after Metro refreshes. New template IDs will seed on next app launch/focus. Existing seeded template files are not overwritten because `seedMiniAppProjects(false)` is used, so tell the user to reset/delete/overwrite the generated app directory when they need an existing template's files to update.
