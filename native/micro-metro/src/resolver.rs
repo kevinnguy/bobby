@@ -41,6 +41,8 @@ impl Default for ResolveConfig {
                 "react".to_string(),
                 "react/jsx-runtime".to_string(),
                 "react-native".to_string(),
+                "react-native-safe-area-context".to_string(),
+                "expo-haptics".to_string(),
                 "@bobby/runtime".to_string(),
             ],
         }

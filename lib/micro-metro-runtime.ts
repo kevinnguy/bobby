@@ -1,4 +1,5 @@
 import { Directory, File, Paths } from 'expo-file-system';
+import * as ExpoHaptics from 'expo-haptics';
 import * as React from 'react';
 import * as ReactJsxRuntime from 'react/jsx-runtime';
 import * as ReactNative from 'react-native';
@@ -101,6 +102,7 @@ export function evaluateGeneratedBundle(code: string): GeneratedRootComponent {
     'react/jsx-runtime': ReactJsxRuntime,
     'react-native': ReactNative,
     'react-native-safe-area-context': ReactNativeSafeAreaContext,
+    'expo-haptics': ExpoHaptics,
     '@bobby/runtime': bobbyRuntime,
   };
   globalObject.__BOBBY_REGISTER_GENERATED_APP__ = (root) => {

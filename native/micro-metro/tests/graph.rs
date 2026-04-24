@@ -1,6 +1,9 @@
 use std::path::PathBuf;
 
-use micro_metro::{GraphConfig, GraphDependencyTarget, MicroMetroError, Project};
+use micro_metro::{
+    GraphConfig, GraphDependencyTarget, MicroMetroError, Project, ResolveConfig, ResolvedImport,
+    SourceResolver,
+};
 
 fn fixture_path(parts: &[&str]) -> PathBuf {
     let mut path = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
@@ -162,4 +165,23 @@ fn records_local_dependency_targets() {
                 GraphDependencyTarget::Local(path) if path.ends_with("Greeting.tsx")
             )
     }));
+}
+
+#[test]
+fn allows_bobby_provided_native_module_externals() {
+    let resolver = SourceResolver::new(ResolveConfig::default());
+    let importer = fixture_path(&["tests", "fixtures", "hello_app", "index.tsx"]);
+
+    for specifier in ["react-native-safe-area-context", "expo-haptics"] {
+        let resolved = resolver
+            .resolve(&importer, specifier)
+            .expect("Bobby-provided native module should be a runtime external");
+
+        assert_eq!(
+            resolved,
+            ResolvedImport::External {
+                specifier: specifier.to_string()
+            }
+        );
+    }
 }

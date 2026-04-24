@@ -21,17 +21,23 @@ export const TEMPLATE_APPS: TemplateApp[] = [
     id: 'todo-list',
     name: 'Todo List',
     description: 'A small editable task list with local component and JSON seed data.',
-    entryFile: 'index.jsx',
+    entryFile: 'index.tsx',
     files: {
-      'index.jsx': `import { useMemo, useState } from "react";
+      'index.tsx': `import { useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { TodoItem } from "./TodoItem";
 import initialTodos from "./seed.json";
 
+type Todo = {
+  id: string;
+  title: string;
+  completed: boolean;
+};
+
 export default function TodoListApp() {
   const [draft, setDraft] = useState("");
-  const [todos, setTodos] = useState(function createInitialTodos() {
-    return initialTodos.map(function withStableShape(todo) {
+  const [todos, setTodos] = useState<Todo[]>(function createInitialTodos() {
+    return initialTodos.map(function withStableShape(todo): Todo {
       return {
         id: todo.id,
         title: todo.title,
@@ -55,7 +61,7 @@ export default function TodoListApp() {
       return;
     }
 
-    setTodos(function appendTodo(items) {
+    setTodos(function appendTodo(items): Todo[] {
       return [
         {
           id: String(Date.now()),
@@ -68,9 +74,9 @@ export default function TodoListApp() {
     setDraft("");
   }
 
-  function toggleTodo(id) {
-    setTodos(function toggle(items) {
-      return items.map(function update(todo) {
+  function toggleTodo(id: string) {
+    setTodos(function toggle(items): Todo[] {
+      return items.map(function update(todo): Todo {
         if (todo.id !== id) {
           return todo;
         }
@@ -83,7 +89,7 @@ export default function TodoListApp() {
   }
 
   function clearCompleted() {
-    setTodos(function keepOpen(items) {
+    setTodos(function keepOpen(items): Todo[] {
       return items.filter(function isOpen(todo) {
         return !todo.completed;
       });
@@ -188,9 +194,20 @@ const styles = StyleSheet.create({
   }
 });
 `,
-      'TodoItem.jsx': `import { Pressable, StyleSheet, Text, View } from "react-native";
+      'TodoItem.tsx': `import { Pressable, StyleSheet, Text, View } from "react-native";
 
-export function TodoItem({ item, onToggle }) {
+type TodoItemData = {
+  id: string;
+  title: string;
+  completed: boolean;
+};
+
+type TodoItemProps = {
+  item: TodoItemData;
+  onToggle: (id: string) => void;
+};
+
+export function TodoItem({ item, onToggle }: TodoItemProps) {
   return (
     <Pressable onPress={function handlePress() { onToggle(item.id); }} style={styles.row}>
       <View style={[styles.checkbox, item.completed && styles.checkboxDone]}>
@@ -266,13 +283,13 @@ const styles = StyleSheet.create({
     id: 'timer-app',
     name: 'Timer App',
     description: 'A compact stopwatch with split capture and a shared button component.',
-    entryFile: 'index.jsx',
+    entryFile: 'index.tsx',
     files: {
-      'index.jsx': `import { useEffect, useMemo, useState } from "react";
+      'index.tsx': `import { useEffect, useMemo, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { TimerButton } from "./TimerButton";
 
-function formatTime(totalSeconds) {
+function formatTime(totalSeconds: number): string {
   const minutes = Math.floor(totalSeconds / 60);
   const seconds = totalSeconds % 60;
   return String(minutes).padStart(2, "0") + ":" + String(seconds).padStart(2, "0");
@@ -281,7 +298,7 @@ function formatTime(totalSeconds) {
 export default function TimerApp() {
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [isRunning, setIsRunning] = useState(false);
-  const [splits, setSplits] = useState([]);
+  const [splits, setSplits] = useState<string[]>([]);
 
   useEffect(
     function tickWhileRunning() {
@@ -290,7 +307,7 @@ export default function TimerApp() {
       }
 
       const timerId = setInterval(function tick() {
-        setElapsedSeconds(function addSecond(value) {
+        setElapsedSeconds(function addSecond(value): number {
           return value + 1;
         });
       }, 1000);
@@ -310,7 +327,7 @@ export default function TimerApp() {
   );
 
   function captureSplit() {
-    setSplits(function addSplit(items) {
+    setSplits(function addSplit(items): string[] {
       return [displayTime, ...items].slice(0, 5);
     });
   }
@@ -408,9 +425,17 @@ const styles = StyleSheet.create({
   }
 });
 `,
-      'TimerButton.jsx': `import { Pressable, StyleSheet, Text } from "react-native";
+      'TimerButton.tsx': `import { Pressable, StyleSheet, Text } from "react-native";
 
-export function TimerButton({ title, tone, onPress }) {
+type TimerButtonTone = "primary" | "neutral" | "danger";
+
+type TimerButtonProps = {
+  title: string;
+  tone: TimerButtonTone;
+  onPress: () => void;
+};
+
+export function TimerButton({ title, tone, onPress }: TimerButtonProps) {
   const toneStyle = tone === "primary" ? styles.primary : tone === "danger" ? styles.danger : styles.neutral;
 
   return (
@@ -450,7 +475,7 @@ const styles = StyleSheet.create({
 
 function createStarterFiles(appName: string): Record<string, string> {
   return {
-    'index.jsx': `import { StyleSheet, Text, View } from "react-native";
+    'index.tsx': `import { StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function MiniApp() {
@@ -494,7 +519,7 @@ const styles = StyleSheet.create({
 
 function createBoilerplateFiles(appName: string): Record<string, string> {
   return {
-    'index.jsx': `import { useMemo, useState } from "react";
+    'index.tsx': `import { useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ActionRow } from "./ActionRow";
@@ -502,18 +527,28 @@ import { MetricCard } from "./MetricCard";
 import projectData from "./project-data.json";
 import { palette, spacing } from "./theme";
 
+type Action = {
+  id: string;
+  title: string;
+  owner: string;
+  due: string;
+  priority: string;
+};
+
+type CompletedActions = Record<string, boolean>;
+
 export default function BoilerplateApp() {
   const [query, setQuery] = useState("");
-  const [completedActions, setCompletedActions] = useState({});
+  const [completedActions, setCompletedActions] = useState<CompletedActions>({});
 
   const visibleActions = useMemo(
-    function filterActions() {
+    function filterActions(): Action[] {
       const normalizedQuery = query.trim().toLowerCase();
       if (!normalizedQuery) {
         return projectData.actions;
       }
 
-      return projectData.actions.filter(function matchesAction(action) {
+      return projectData.actions.filter(function matchesAction(action: Action) {
         return (
           action.title.toLowerCase().includes(normalizedQuery) ||
           action.owner.toLowerCase().includes(normalizedQuery)
@@ -525,8 +560,8 @@ export default function BoilerplateApp() {
 
   const completedCount = Object.values(completedActions).filter(Boolean).length;
 
-  function toggleAction(id) {
-    setCompletedActions(function update(current) {
+  function toggleAction(id: string) {
+    setCompletedActions(function update(current): CompletedActions {
       return {
         ...current,
         [id]: !current[id]
@@ -661,10 +696,19 @@ const styles = StyleSheet.create({
   }
 });
 `,
-    'MetricCard.jsx': `import { StyleSheet, Text, View } from "react-native";
+    'MetricCard.tsx': `import { StyleSheet, Text, View } from "react-native";
 import { palette } from "./theme";
 
-export function MetricCard({ metric }) {
+type Metric = {
+  label: string;
+  value: string;
+};
+
+type MetricCardProps = {
+  metric: Metric;
+};
+
+export function MetricCard({ metric }: MetricCardProps) {
   return (
     <View style={styles.card}>
       <Text style={styles.value}>{metric.value}</Text>
@@ -696,10 +740,24 @@ const styles = StyleSheet.create({
   }
 });
 `,
-    'ActionRow.jsx': `import { Pressable, StyleSheet, Text, View } from "react-native";
+    'ActionRow.tsx': `import { Pressable, StyleSheet, Text, View } from "react-native";
 import { palette } from "./theme";
 
-export function ActionRow({ action, completed, onToggle }) {
+type Action = {
+  id: string;
+  title: string;
+  owner: string;
+  due: string;
+  priority: string;
+};
+
+type ActionRowProps = {
+  action: Action;
+  completed: boolean;
+  onToggle: (id: string) => void;
+};
+
+export function ActionRow({ action, completed, onToggle }: ActionRowProps) {
   return (
     <Pressable
       onPress={function handlePress() {
@@ -772,7 +830,7 @@ const styles = StyleSheet.create({
   }
 });
 `,
-    'theme.js': `export const palette = {
+    'theme.ts': `export const palette = {
   accent: "#0a7ea4",
   accentSoft: "#9bd8ea",
   background: "#eef3f6",
@@ -837,7 +895,7 @@ export const MINI_APP_CREATE_TEMPLATES: MiniAppCreateTemplate[] = [
     name: 'Blank App',
     description: 'A minimal editable app with a safe-area root and centered content.',
     preview: 'Single screen with safe-area layout, stable flex sizing, and centered title.',
-    entryFile: 'index.jsx',
+    entryFile: 'index.tsx',
     defaultName: (index) => `Mini App ${index}`,
     createFiles: createStarterFiles,
   },
@@ -846,7 +904,7 @@ export const MINI_APP_CREATE_TEMPLATES: MiniAppCreateTemplate[] = [
     name: 'Boilerplate App',
     description: 'A complete dashboard example with components, data, state, and theme files.',
     preview: 'Dashboard shell with metrics, search, action rows, JSON imports, and shared styling.',
-    entryFile: 'index.jsx',
+    entryFile: 'index.tsx',
     defaultName: (index) => `Boilerplate App ${index}`,
     createFiles: createBoilerplateFiles,
   },
