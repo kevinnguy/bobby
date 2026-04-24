@@ -253,7 +253,7 @@ Exit criteria: a generated hello-world React Native app renders from on-device b
 
 - [x] Generate a todo app project with at least three files.
 - [ ] Bundle it on device.
-- [ ] Render it full-screen.
+- [x] Render it full-screen.
 - [ ] Persist todo state through Bobby runtime APIs.
 - [ ] Open it by deep link.
 
@@ -324,12 +324,11 @@ V0 is useful when:
 
 ## Immediate Next Steps
 
-1. Run the app in an iOS simulator and tap both generated apps on the Micro Metro screen to smoke-test seed, edit, bundle, and render.
-2. Promote the rendered generated app view from an inline debug frame to a full-screen generated-app surface.
-3. Persist todo state through Bobby runtime APIs.
-4. Add a deep link path for `bobby://apps/<id>`.
-5. Measure bundle time for current fixtures.
-6. Tighten the CocoaPods Rust script outputs/release-path handling so Xcode stops warning that the script runs every build.
+1. Run the app in an iOS simulator and tap both generated apps in the Micro Metro tab to smoke-test seed, edit, bundle, and Rendered tab mounting.
+2. Persist todo state through Bobby runtime APIs.
+3. Add a deep link path for `bobby://apps/<id>`.
+4. Measure bundle time for current fixtures.
+5. Tighten the CocoaPods Rust script outputs/release-path handling so Xcode stops warning that the script runs every build.
 
 ## References
 
@@ -354,3 +353,7 @@ V0 is useful when:
 - 2026-04-24: Added a Micro Metro debug screen that writes a generated TSX fixture to documents storage and calls the native `bundleProject` bridge.
 - 2026-04-24: Ran Expo prebuild and CocoaPods integration, fixed app-level Rust archive linking, generated a universal simulator `libmicro_metro.a`, and verified full iOS simulator app build plus generic iOS device `BobbyMicroMetro` build.
 - 2026-04-24: Added seeded document-backed JavaScript projects for a Todo List and Timer App, basic source editing, save/reset controls, bundle invocation, and inline rendering through the generated bundle globals.
+- 2026-04-24: Promoted Micro Metro into the tab bar and moved save/reset/bundle controls above the editor so the template editing workflow is visible immediately.
+- 2026-04-24: Added visible Micro Metro activity logs and console traces for native module availability, file saves, bundle invocation, bundle results, evaluation, and render failures.
+- 2026-04-24: Moved the rendered generated app frame above the source editor and started persisting each generated JavaScript bundle under `Documents/generated-bundles/<app-id>/`, including a `latest.bundle.js` copy.
+- 2026-04-24: Added a dedicated Rendered tab backed by shared Micro Metro render state, moved generated app mounting there after successful bundle evaluation, and removed the rendered-app block from the Micro Metro editor screen.

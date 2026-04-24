@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import { Platform, Pressable, StyleSheet } from 'react-native';
 
 import { HelloWave } from '@/components/hello-wave';
 import ParallaxScrollView from '@/components/parallax-scroll-view';
@@ -22,10 +22,11 @@ export default function HomeScreen() {
         <HelloWave />
       </ThemedView>
       <ThemedView style={styles.stepContainer}>
-        <Link href="/micro-metro">
-          <Link.Trigger>
+        <Link href="/micro-metro" asChild>
+          <Pressable accessibilityRole="button" style={styles.microMetroLink}>
             <ThemedText type="subtitle">Micro Metro</ThemedText>
-          </Link.Trigger>
+            <ThemedText>Open editor</ThemedText>
+          </Pressable>
         </Link>
         <ThemedText>Bundle a generated app fixture through the native Rust pipeline.</ThemedText>
       </ThemedView>
@@ -95,6 +96,13 @@ const styles = StyleSheet.create({
   stepContainer: {
     gap: 8,
     marginBottom: 8,
+  },
+  microMetroLink: {
+    borderColor: '#0a7ea4',
+    borderRadius: 8,
+    borderWidth: 1,
+    gap: 4,
+    padding: 12,
   },
   reactLogo: {
     height: 178,

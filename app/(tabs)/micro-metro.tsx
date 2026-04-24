@@ -1,8 +1,9 @@
 import { Directory, File, Paths } from 'expo-file-system';
+import { router } from 'expo-router';
 import * as React from 'react';
 import * as ReactJsxRuntime from 'react/jsx-runtime';
 import * as ReactNative from 'react-native';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import {
@@ -18,6 +19,11 @@ import {
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { IconSymbol } from '@/components/ui/icon-symbol';
+import {
+  type GeneratedBundleArtifact,
+  type GeneratedRootComponent,
+  useMicroMetroRenderState,
+} from '@/lib/micro-metro-render-state';
 
 type StoredGeneratedApp = {
   id: string;
@@ -29,16 +35,16 @@ type StoredGeneratedApp = {
   nativeRoot: string;
 };
 
-type GeneratedRootComponent = React.ComponentType<Record<string, never>>;
-
 type BobbyGeneratedGlobal = typeof globalThis & {
   __BOBBY_GENERATED_EXTERNALS__?: Record<string, unknown>;
   __BOBBY_REGISTER_GENERATED_APP__?: (root: GeneratedRootComponent) => void;
 };
 
 const GENERATED_APPS_DIRECTORY = 'generated-apps';
+const GENERATED_BUNDLES_DIRECTORY = 'generated-bundles';
 const MANIFEST_FILE = 'bobby.app.json';
 const PREVIEW_CODE_LIMIT = 700;
+const ACTIVITY_LOG_LIMIT = 12;
 
 const bobbyRuntime = {
   log(...messages: unknown[]) {
@@ -56,6 +62,10 @@ function generatedAppsRootDirectory(): Directory {
 
 function generatedAppDirectory(appId: string): Directory {
   return new Directory(Paths.document, GENERATED_APPS_DIRECTORY, appId);
+}
+
+function generatedBundleDirectory(appId: string): Directory {
+  return new Directory(Paths.document, GENERATED_BUNDLES_DIRECTORY, appId);
 }
 
 function templateFiles(template: MicroMetroGeneratedAppTemplate): Record<string, string> {
@@ -114,6 +124,32 @@ function writeGeneratedAppFile(appId: string, fileName: string, contents: string
   writeTextFile(generatedAppDirectory(appId), fileName, contents, true);
 }
 
+function bundleArtifactFileName(): string {
+  const timestamp = new Date().toISOString().replace(/[^0-9A-Za-z]+/g, '-');
+  return `${timestamp}.bundle.js`;
+}
+
+function writeGeneratedBundleArtifact(appId: string, code: string): GeneratedBundleArtifact {
+  const directory = generatedBundleDirectory(appId);
+  directory.create({ idempotent: true, intermediates: true });
+
+  const fileName = bundleArtifactFileName();
+  const bundleFile = new File(directory, fileName);
+  bundleFile.create({ overwrite: true });
+  bundleFile.write(code);
+
+  const latestFile = new File(directory, 'latest.bundle.js');
+  latestFile.create({ overwrite: true });
+  latestFile.write(code);
+
+  return {
+    fileName,
+    uri: bundleFile.uri,
+    nativePath: toNativePath(bundleFile.uri),
+    latestNativePath: toNativePath(latestFile.uri),
+  };
+}
+
 function evaluateGeneratedBundle(code: string): GeneratedRootComponent {
   const globalObject = globalThis as BobbyGeneratedGlobal;
   const previousExternals = globalObject.__BOBBY_GENERATED_EXTERNALS__;
@@ -146,6 +182,7 @@ function evaluateGeneratedBundle(code: string): GeneratedRootComponent {
 
 export default function MicroMetroScreen() {
   const nativeAvailable = useMemo(() => isMicroMetroAvailable(), []);
+  const { setRenderedApp } = useMicroMetroRenderState();
   const [projects, setProjects] = useState<StoredGeneratedApp[]>([]);
   const [selectedAppId, setSelectedAppId] = useState(
     () => MICRO_METRO_GENERATED_APPS[0]?.id ?? 'todo-list'
@@ -158,32 +195,56 @@ export default function MicroMetroScreen() {
   const [isBundling, setIsBundling] = useState(false);
   const [response, setResponse] = useState<MicroMetroBundleResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [renderedRoot, setRenderedRoot] = useState<GeneratedRootComponent | null>(null);
+  const [activityLog, setActivityLog] = useState<string[]>([]);
 
   const selectedProject =
     projects.find((project) => project.id === selectedAppId) ?? projects[0] ?? null;
   const bundlePreview = response?.code?.slice(0, PREVIEW_CODE_LIMIT).trim();
-  const RenderedApp = renderedRoot;
+  const bundleButtonLabel = isBundling
+    ? 'Bundling...'
+    : nativeAvailable
+      ? 'Bundle and render'
+      : 'Check native module';
+
+  const appendLog = useCallback((message: string, details?: unknown) => {
+    const line = `${new Date().toLocaleTimeString()} ${message}`;
+    if (details == null) {
+      console.log('[micro-metro]', message);
+    } else {
+      console.log('[micro-metro]', message, details);
+    }
+
+    setActivityLog((entries) => [line, ...entries].slice(0, ACTIVITY_LOG_LIMIT));
+  }, []);
+
+  useEffect(() => {
+    appendLog(`Native module ${nativeAvailable ? 'available' : 'unavailable'}`);
+  }, [appendLog, nativeAvailable]);
 
   useEffect(() => {
     try {
       const nextProjects = seedGeneratedApps(false);
       const firstProject = nextProjects[0] ?? null;
       setProjects(nextProjects);
+      appendLog(`Seeded ${nextProjects.length} generated apps`);
 
       if (firstProject) {
         setSelectedAppId(firstProject.id);
         setSelectedFileName(firstProject.entryFile);
         setSourceText(readGeneratedAppFile(firstProject.id, firstProject.entryFile));
+        appendLog(`Loaded ${firstProject.name} / ${firstProject.entryFile}`);
       }
     } catch (nextError) {
-      setError(nextError instanceof Error ? nextError.message : String(nextError));
+      const message = nextError instanceof Error ? nextError.message : String(nextError);
+      setError(message);
+      appendLog(`Seed failed: ${message}`);
     }
-  }, []);
+  }, [appendLog]);
 
   const refreshProjects = (overwrite = false) => {
     const nextProjects = seedGeneratedApps(overwrite);
     setProjects(nextProjects);
+    appendLog(overwrite ? 'Reset generated app seed files' : 'Refreshed generated app files');
 
     const nextProject =
       nextProjects.find((project) => project.id === selectedAppId) ?? nextProjects[0] ?? null;
@@ -197,6 +258,7 @@ export default function MicroMetroScreen() {
       setSelectedFileName(nextFileName);
       setSourceText(readGeneratedAppFile(nextProject.id, nextFileName));
       setIsDirty(false);
+      appendLog(`Loaded ${nextProject.name} / ${nextFileName}`);
     }
   };
 
@@ -207,59 +269,112 @@ export default function MicroMetroScreen() {
     setIsDirty(false);
     setResponse(null);
     setError(null);
-    setRenderedRoot(null);
+    appendLog(`Selected ${project.name}`);
   };
 
   const selectFile = (fileName: string) => {
     if (!selectedProject) {
+      appendLog('File selection ignored: no generated app is selected');
       return;
     }
 
     setSelectedFileName(fileName);
     setSourceText(readGeneratedAppFile(selectedProject.id, fileName));
     setIsDirty(false);
+    appendLog(`Opened ${selectedProject.name} / ${fileName}`);
   };
 
   const saveSource = () => {
     if (!selectedProject) {
+      appendLog('Save ignored: no generated app is selected');
       return;
     }
 
     writeGeneratedAppFile(selectedProject.id, selectedFileName, sourceText);
     setIsDirty(false);
+    appendLog(`Saved ${selectedProject.name} / ${selectedFileName}`);
   };
 
   const resetSeeds = () => {
     refreshProjects(true);
     setResponse(null);
     setError(null);
-    setRenderedRoot(null);
+    setRenderedApp(null);
   };
 
   const runBundle = async () => {
+    appendLog('Bundle and render tapped');
+
     if (!selectedProject) {
+      const message = 'No generated app is selected.';
+      setError(message);
+      appendLog(message);
+      return;
+    }
+
+    if (!nativeAvailable) {
+      const message = 'MicroMetro native module is unavailable in this build.';
+      setError(message);
+      appendLog(message);
       return;
     }
 
     setIsBundling(true);
     setError(null);
     setResponse(null);
-    setRenderedRoot(null);
+    appendLog(`Bundling ${selectedProject.name}`, {
+      root: selectedProject.nativeRoot,
+      entryFile: selectedProject.entryFile,
+    });
 
     try {
       if (isDirty) {
         writeGeneratedAppFile(selectedProject.id, selectedFileName, sourceText);
         setIsDirty(false);
+        appendLog(`Autosaved ${selectedProject.name} / ${selectedFileName}`);
       }
 
-      const bundleResponse = await bundleProject(selectedProject.nativeRoot, selectedProject.entryFile);
+      const bundleResponse = await bundleProject(
+        selectedProject.nativeRoot,
+        selectedProject.entryFile
+      );
       setResponse(bundleResponse);
+      appendLog(`Bundle finished: ${bundleResponse.ok ? 'ok' : 'failed'}`, {
+        modules: bundleResponse.modules.length,
+        diagnostics: bundleResponse.diagnostics.length,
+        codeLength: bundleResponse.code?.length ?? 0,
+      });
+
+      let savedArtifact: GeneratedBundleArtifact | null = null;
+      if (bundleResponse.code) {
+        savedArtifact = writeGeneratedBundleArtifact(selectedProject.id, bundleResponse.code);
+        appendLog(`Saved bundle ${savedArtifact.fileName}`, {
+          path: savedArtifact.nativePath,
+          latest: savedArtifact.latestNativePath,
+        });
+      }
 
       if (bundleResponse.ok && bundleResponse.code) {
-        setRenderedRoot(() => evaluateGeneratedBundle(bundleResponse.code ?? ''));
+        appendLog('Evaluating generated bundle');
+        const root = evaluateGeneratedBundle(bundleResponse.code);
+        setRenderedApp({
+          appId: selectedProject.id,
+          appName: selectedProject.name,
+          root,
+          bundleArtifact: savedArtifact,
+          renderedAt: new Date().toLocaleTimeString(),
+        });
+        appendLog('Rendered generated app');
+        router.navigate('/generated-app');
+      } else if (bundleResponse.diagnostics.length > 0) {
+        appendLog('Bundle returned diagnostics; render skipped');
+      } else {
+        appendLog('Bundle returned no code; render skipped');
       }
     } catch (nextError) {
-      setError(nextError instanceof Error ? nextError.message : String(nextError));
+      const message = nextError instanceof Error ? nextError.message : String(nextError);
+      setError(message);
+      appendLog(`Bundle/render failed: ${message}`);
     } finally {
       setIsBundling(false);
     }
@@ -331,23 +446,7 @@ export default function MicroMetroScreen() {
       ) : null}
 
       <ThemedView style={styles.section}>
-        <View style={styles.editorHeader}>
-          <ThemedText type="defaultSemiBold">{selectedFileName}</ThemedText>
-          <ThemedText style={styles.dirtyLabel}>{isDirty ? 'Unsaved changes' : 'Saved'}</ThemedText>
-        </View>
-        <TextInput
-          autoCapitalize="none"
-          autoCorrect={false}
-          multiline
-          onChangeText={(nextText) => {
-            setSourceText(nextText);
-            setIsDirty(true);
-          }}
-          scrollEnabled
-          style={styles.editor}
-          textAlignVertical="top"
-          value={sourceText}
-        />
+        <ThemedText type="defaultSemiBold">Actions</ThemedText>
         <View style={styles.actionRow}>
           <Pressable
             accessibilityRole="button"
@@ -368,23 +467,38 @@ export default function MicroMetroScreen() {
             <IconSymbol name="arrow.counterclockwise" size={18} color="#0a7ea4" />
             <ThemedText style={styles.secondaryActionText}>Reset seeds</ThemedText>
           </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            disabled={isBundling}
+            onPress={runBundle}
+            style={({ pressed }) => [
+              styles.primaryAction,
+              (pressed || isBundling) && styles.buttonPressed,
+              isBundling && styles.buttonDisabled,
+            ]}>
+            <IconSymbol name="play.fill" size={20} color="#ffffff" />
+            <ThemedText style={styles.primaryActionText}>{bundleButtonLabel}</ThemedText>
+          </Pressable>
         </View>
+        {!nativeAvailable ? (
+          <ThemedText style={styles.warningText}>
+            Build and run the iOS app with the MicroMetro native module before bundling.
+          </ThemedText>
+        ) : null}
       </ThemedView>
 
-      <Pressable
-        accessibilityRole="button"
-        disabled={isBundling || !nativeAvailable}
-        onPress={runBundle}
-        style={({ pressed }) => [
-          styles.primaryAction,
-          (pressed || isBundling) && styles.buttonPressed,
-          (isBundling || !nativeAvailable) && styles.buttonDisabled,
-        ]}>
-        <IconSymbol name="play.fill" size={20} color="#ffffff" />
-        <ThemedText style={styles.primaryActionText}>
-          {isBundling ? 'Bundling...' : 'Bundle and render'}
-        </ThemedText>
-      </Pressable>
+      <ThemedView style={styles.section}>
+        <ThemedText type="defaultSemiBold">Activity log</ThemedText>
+        {activityLog.length > 0 ? (
+          activityLog.map((entry, index) => (
+            <ThemedText key={`${entry}-${index}`} style={styles.logLine}>
+              {entry}
+            </ThemedText>
+          ))
+        ) : (
+          <ThemedText style={styles.logLine}>No activity yet</ThemedText>
+        )}
+      </ThemedView>
 
       {error ? (
         <ThemedView style={[styles.section, styles.errorSection]}>
@@ -421,14 +535,25 @@ export default function MicroMetroScreen() {
         </ThemedView>
       ) : null}
 
-      {RenderedApp ? (
-        <ThemedView style={styles.section}>
-          <ThemedText type="defaultSemiBold">Rendered app</ThemedText>
-          <View style={styles.renderFrame}>
-            <RenderedApp />
-          </View>
-        </ThemedView>
-      ) : null}
+      <ThemedView style={styles.section}>
+        <View style={styles.editorHeader}>
+          <ThemedText type="defaultSemiBold">{selectedFileName}</ThemedText>
+          <ThemedText style={styles.dirtyLabel}>{isDirty ? 'Unsaved changes' : 'Saved'}</ThemedText>
+        </View>
+        <TextInput
+          autoCapitalize="none"
+          autoCorrect={false}
+          multiline
+          onChangeText={(nextText) => {
+            setSourceText(nextText);
+            setIsDirty(true);
+          }}
+          scrollEnabled
+          style={styles.editor}
+          textAlignVertical="top"
+          value={sourceText}
+        />
+      </ThemedView>
 
       {bundlePreview ? (
         <ThemedView style={styles.section}>
@@ -507,6 +632,17 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 18,
   },
+  warningText: {
+    color: '#9a5b00',
+    fontSize: 13,
+    lineHeight: 18,
+  },
+  logLine: {
+    color: '#53606b',
+    fontFamily: 'SpaceMono',
+    fontSize: 12,
+    lineHeight: 17,
+  },
   editor: {
     backgroundColor: '#101820',
     borderRadius: 8,
@@ -571,13 +707,6 @@ const styles = StyleSheet.create({
     gap: 4,
     minWidth: 96,
     padding: 12,
-  },
-  renderFrame: {
-    backgroundColor: '#ffffff',
-    borderColor: '#ccd6dd',
-    borderRadius: 8,
-    borderWidth: 1,
-    overflow: 'hidden',
   },
   mono: {
     fontFamily: 'SpaceMono',
