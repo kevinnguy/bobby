@@ -24,6 +24,7 @@ const MAPPING = {
   'arrow.counterclockwise': 'refresh',
   'chevron.left.forwardslash.chevron.right': 'code',
   'chevron.right': 'chevron-right',
+  xmark: 'close',
 } as IconMapping;
 
 /**
