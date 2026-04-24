@@ -41,6 +41,7 @@ export type MicroMetroBundleResponse = {
 
 type MicroMetroNativeModule = {
   bundleProject(projectRoot: string, entryFile?: string | null): Promise<MicroMetroBundleResponse>;
+  reloadGeneratedAppWidgets?: () => Promise<void>;
 };
 
 const nativeModule = requireOptionalNativeModule<MicroMetroNativeModule>('MicroMetro');
@@ -62,6 +63,10 @@ export function bundleProject(
   entryFile: string | null = 'index.tsx'
 ): Promise<MicroMetroBundleResponse> {
   return requireMicroMetro().bundleProject(projectRoot, entryFile);
+}
+
+export function reloadGeneratedAppWidgets(): Promise<void> {
+  return nativeModule?.reloadGeneratedAppWidgets?.() ?? Promise.resolve();
 }
 
 export default nativeModule;

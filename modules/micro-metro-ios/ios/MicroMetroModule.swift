@@ -1,5 +1,8 @@
 import Foundation
 import ExpoModulesCore
+#if canImport(WidgetKit)
+import WidgetKit
+#endif
 
 public final class MicroMetroModule: Module {
   public func definition() -> ModuleDefinition {
@@ -12,6 +15,14 @@ public final class MicroMetroModule: Module {
       }
 
       return result
+    }
+
+    AsyncFunction("reloadGeneratedAppWidgets") {
+      #if canImport(WidgetKit)
+      if #available(iOS 14.0, *) {
+        WidgetCenter.shared.reloadTimelines(ofKind: "BobbyGeneratedAppWidget")
+      }
+      #endif
     }
   }
 }

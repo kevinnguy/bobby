@@ -6,6 +6,7 @@ import {
   type MicroMetroGeneratedAppTemplate,
 } from '@/constants/micro-metro-generated-apps';
 import { toNativePath } from '@/lib/micro-metro-runtime';
+import { reloadGeneratedAppWidgets } from '@/modules/micro-metro-ios/src';
 
 export type MiniAppProjectSource = 'template' | 'custom';
 
@@ -38,6 +39,8 @@ type MiniAppSeed = {
 
 export const GENERATED_APPS_DIRECTORY = 'generated-apps';
 export const MANIFEST_FILE = 'bobby.app.json';
+export const MINI_APP_WIDGET_APP_GROUP_IDENTIFIER = 'group.com.anonymous.bobby';
+export const MINI_APP_WIDGET_CATALOG_FILE = 'mini-apps.json';
 
 const TEMPLATE_BY_ID = new Map(MICRO_METRO_GENERATED_APPS.map((template) => [template.id, template]));
 
@@ -171,7 +174,7 @@ function sortProjects(projects: MiniAppProject[]): MiniAppProject[] {
   });
 }
 
-export function listMiniAppProjects(): MiniAppProject[] {
+function listMiniAppProjectsFromDisk(): MiniAppProject[] {
   const appsRoot = generatedAppsRootDirectory();
   appsRoot.create({ idempotent: true, intermediates: true });
 
@@ -181,6 +184,54 @@ export function listMiniAppProjects(): MiniAppProject[] {
     .map(projectFromDirectory);
 
   return sortProjects(projects);
+}
+
+function widgetCatalogDirectory(): Directory | null {
+  return Paths.appleSharedContainers?.[MINI_APP_WIDGET_APP_GROUP_IDENTIFIER] ?? null;
+}
+
+export function writeMiniAppWidgetCatalog(projects: MiniAppProject[]): void {
+  const directory = widgetCatalogDirectory();
+  if (!directory) {
+    return;
+  }
+
+  directory.create({ idempotent: true, intermediates: true });
+
+  const file = new File(directory, MINI_APP_WIDGET_CATALOG_FILE);
+  file.create({ overwrite: true });
+  file.write(
+    `${JSON.stringify(
+      {
+        version: 1,
+        generatedAt: new Date().toISOString(),
+        apps: projects.map((project) => ({
+          id: project.id,
+          name: project.name,
+          description: project.description,
+          source: project.source,
+        })),
+      },
+      null,
+      2
+    )}\n`
+  );
+
+  void reloadGeneratedAppWidgets().catch((error: unknown) => {
+    console.log('[mini-apps]', 'Widget reload failed', {
+      error: error instanceof Error ? error.message : String(error),
+    });
+  });
+}
+
+export function refreshMiniAppWidgetCatalog(): MiniAppProject[] {
+  const projects = listMiniAppProjectsFromDisk();
+  writeMiniAppWidgetCatalog(projects);
+  return projects;
+}
+
+export function listMiniAppProjects(): MiniAppProject[] {
+  return refreshMiniAppWidgetCatalog();
 }
 
 export function seedMiniAppProjects(overwrite = false): MiniAppProject[] {
@@ -196,7 +247,7 @@ export function seedMiniAppProjects(overwrite = false): MiniAppProject[] {
     }
   }
 
-  return listMiniAppProjects();
+  return refreshMiniAppWidgetCatalog();
 }
 
 function createStarterCode(appName: string): string {
@@ -233,7 +284,7 @@ const styles = StyleSheet.create({
 }
 
 export function createMiniAppProject(): MiniAppProject {
-  const existingProjects = listMiniAppProjects();
+  const existingProjects = listMiniAppProjectsFromDisk();
   const existingIds = new Set(existingProjects.map((project) => project.id));
   let nextIndex = existingProjects.length + 1;
   let id = `mini-app-${nextIndex}`;
@@ -244,7 +295,7 @@ export function createMiniAppProject(): MiniAppProject {
   }
 
   const name = `Mini App ${nextIndex}`;
-  const project: MiniAppSeed = {
+  const seed: MiniAppSeed = {
     id,
     name,
     description: 'A new editable mini-app.',
@@ -256,11 +307,13 @@ export function createMiniAppProject(): MiniAppProject {
   const directory = generatedAppDirectory(id);
   directory.create({ idempotent: true, intermediates: true });
 
-  for (const [fileName, contents] of Object.entries(customProjectFiles(project))) {
+  for (const [fileName, contents] of Object.entries(customProjectFiles(seed))) {
     writeTextFile(directory, fileName, contents, true);
   }
 
-  return projectFromDirectory(directory);
+  const project = projectFromDirectory(directory);
+  writeMiniAppWidgetCatalog(listMiniAppProjectsFromDisk());
+  return project;
 }
 
 export function getMiniAppProject(appId: string): MiniAppProject | null {
@@ -281,4 +334,5 @@ export function readMiniAppFile(appId: string, fileName: string): string {
 
 export function writeMiniAppFile(appId: string, fileName: string, contents: string): void {
   writeTextFile(generatedAppDirectory(appId), fileName, contents, true);
+  writeMiniAppWidgetCatalog(listMiniAppProjectsFromDisk());
 }

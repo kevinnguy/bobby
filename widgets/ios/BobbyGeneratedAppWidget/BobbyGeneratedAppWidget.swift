@@ -2,38 +2,96 @@ import AppIntents
 import SwiftUI
 import WidgetKit
 
-enum BobbyGeneratedApp: String, AppEnum {
-  case todoList = "todo-list"
-  case timerApp = "timer-app"
-
+struct BobbyGeneratedApp: AppEntity {
   static var typeDisplayRepresentation = TypeDisplayRepresentation(name: "Generated App")
+  static var defaultQuery = BobbyGeneratedAppQuery()
 
-  static var caseDisplayRepresentations: [BobbyGeneratedApp: DisplayRepresentation] = [
-    .todoList: DisplayRepresentation(title: "Todo List", subtitle: "Open the Todo List app"),
-    .timerApp: DisplayRepresentation(title: "Timer App", subtitle: "Open the Timer app")
-  ]
+  let id: String
+  let displayName: String
+  let subtitle: String
 
-  var displayName: String {
-    switch self {
-    case .todoList:
-      return "Todo List"
-    case .timerApp:
-      return "Timer App"
-    }
-  }
-
-  var subtitle: String {
-    switch self {
-    case .todoList:
-      return "Tasks"
-    case .timerApp:
-      return "Timer"
-    }
+  var displayRepresentation: DisplayRepresentation {
+    DisplayRepresentation(title: "\(displayName)", subtitle: "\(subtitle)")
   }
 
   var url: URL {
-    URL(string: "bobby://generated-app-fullscreen?appId=\(rawValue)")!
+    let encodedId = id.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? id
+    return URL(string: "bobby://generated-app-fullscreen?appId=\(encodedId)")!
   }
+}
+
+struct BobbyGeneratedAppQuery: EntityQuery {
+  func entities(for identifiers: [BobbyGeneratedApp.ID]) async throws -> [BobbyGeneratedApp] {
+    let appById = Dictionary(
+      uniqueKeysWithValues: BobbyGeneratedAppCatalogStore.loadApps().map { ($0.id, $0) }
+    )
+    return identifiers.compactMap { appById[$0] }
+  }
+
+  func suggestedEntities() async throws -> [BobbyGeneratedApp] {
+    BobbyGeneratedAppCatalogStore.loadApps()
+  }
+
+  func defaultResult() async -> BobbyGeneratedApp? {
+    BobbyGeneratedAppCatalogStore.loadApps().first
+  }
+}
+
+private enum BobbyGeneratedAppCatalogStore {
+  private static let appGroupIdentifier = "group.com.anonymous.bobby"
+  private static let catalogFileName = "mini-apps.json"
+
+  private struct Catalog: Decodable {
+    let apps: [CatalogApp]
+  }
+
+  private struct CatalogApp: Decodable {
+    let id: String
+    let name: String
+    let description: String?
+    let source: String?
+  }
+
+  static func loadApps() -> [BobbyGeneratedApp] {
+    guard
+      let containerUrl = FileManager.default.containerURL(
+        forSecurityApplicationGroupIdentifier: appGroupIdentifier
+      )
+    else {
+      return fallbackApps
+    }
+
+    let catalogUrl = containerUrl.appendingPathComponent(catalogFileName)
+    guard
+      let data = try? Data(contentsOf: catalogUrl),
+      let catalog = try? JSONDecoder().decode(Catalog.self, from: data)
+    else {
+      return fallbackApps
+    }
+
+    let apps = catalog.apps.map { app in
+      BobbyGeneratedApp(
+        id: app.id,
+        displayName: app.name,
+        subtitle: app.description ?? app.source ?? "Mini app"
+      )
+    }
+
+    return apps.isEmpty ? fallbackApps : apps
+  }
+
+  private static let fallbackApps = [
+    BobbyGeneratedApp(
+      id: "todo-list",
+      displayName: "Todo List",
+      subtitle: "A small editable task list"
+    ),
+    BobbyGeneratedApp(
+      id: "timer-app",
+      displayName: "Timer App",
+      subtitle: "A small editable timer"
+    )
+  ]
 }
 
 struct BobbyGeneratedAppIntent: WidgetConfigurationIntent {

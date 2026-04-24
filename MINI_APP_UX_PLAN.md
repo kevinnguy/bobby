@@ -31,5 +31,4 @@ Replace the developer-oriented settings screen with a mini-app workflow centered
 
 - Connect the chat composer to prompting.
 - Decide how prompting writes code updates back into the selected mini-app directory.
-- Refresh widgets from dynamically created mini-apps instead of the current fixed native enum.
 - Add rename/delete flows for custom mini-apps.
