@@ -1,8 +1,4 @@
 import { Directory, File, Paths } from 'expo-file-system';
-import { router } from 'expo-router';
-import * as React from 'react';
-import * as ReactJsxRuntime from 'react/jsx-runtime';
-import * as ReactNative from 'react-native';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
@@ -19,11 +15,14 @@ import {
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { IconSymbol } from '@/components/ui/icon-symbol';
+import { useMicroMetroRenderState } from '@/lib/micro-metro-render-state';
 import {
+  createGeneratedAppUrl,
+  evaluateGeneratedBundle,
+  toNativePath,
+  writeGeneratedBundleArtifact,
   type GeneratedBundleArtifact,
-  type GeneratedRootComponent,
-  useMicroMetroRenderState,
-} from '@/lib/micro-metro-render-state';
+} from '@/lib/micro-metro-runtime';
 
 type StoredGeneratedApp = {
   id: string;
@@ -35,26 +34,10 @@ type StoredGeneratedApp = {
   nativeRoot: string;
 };
 
-type BobbyGeneratedGlobal = typeof globalThis & {
-  __BOBBY_GENERATED_EXTERNALS__?: Record<string, unknown>;
-  __BOBBY_REGISTER_GENERATED_APP__?: (root: GeneratedRootComponent) => void;
-};
-
 const GENERATED_APPS_DIRECTORY = 'generated-apps';
-const GENERATED_BUNDLES_DIRECTORY = 'generated-bundles';
 const MANIFEST_FILE = 'bobby.app.json';
 const PREVIEW_CODE_LIMIT = 700;
 const ACTIVITY_LOG_LIMIT = 12;
-
-const bobbyRuntime = {
-  log(...messages: unknown[]) {
-    console.log('[generated-app]', ...messages);
-  },
-};
-
-function toNativePath(uri: string): string {
-  return decodeURIComponent(uri.replace(/^file:\/\//, ''));
-}
 
 function generatedAppsRootDirectory(): Directory {
   return new Directory(Paths.document, GENERATED_APPS_DIRECTORY);
@@ -62,10 +45,6 @@ function generatedAppsRootDirectory(): Directory {
 
 function generatedAppDirectory(appId: string): Directory {
   return new Directory(Paths.document, GENERATED_APPS_DIRECTORY, appId);
-}
-
-function generatedBundleDirectory(appId: string): Directory {
-  return new Directory(Paths.document, GENERATED_BUNDLES_DIRECTORY, appId);
 }
 
 function templateFiles(template: MicroMetroGeneratedAppTemplate): Record<string, string> {
@@ -124,62 +103,6 @@ function writeGeneratedAppFile(appId: string, fileName: string, contents: string
   writeTextFile(generatedAppDirectory(appId), fileName, contents, true);
 }
 
-function bundleArtifactFileName(): string {
-  const timestamp = new Date().toISOString().replace(/[^0-9A-Za-z]+/g, '-');
-  return `${timestamp}.bundle.js`;
-}
-
-function writeGeneratedBundleArtifact(appId: string, code: string): GeneratedBundleArtifact {
-  const directory = generatedBundleDirectory(appId);
-  directory.create({ idempotent: true, intermediates: true });
-
-  const fileName = bundleArtifactFileName();
-  const bundleFile = new File(directory, fileName);
-  bundleFile.create({ overwrite: true });
-  bundleFile.write(code);
-
-  const latestFile = new File(directory, 'latest.bundle.js');
-  latestFile.create({ overwrite: true });
-  latestFile.write(code);
-
-  return {
-    fileName,
-    uri: bundleFile.uri,
-    nativePath: toNativePath(bundleFile.uri),
-    latestNativePath: toNativePath(latestFile.uri),
-  };
-}
-
-function evaluateGeneratedBundle(code: string): GeneratedRootComponent {
-  const globalObject = globalThis as BobbyGeneratedGlobal;
-  const previousExternals = globalObject.__BOBBY_GENERATED_EXTERNALS__;
-  const previousRegister = globalObject.__BOBBY_REGISTER_GENERATED_APP__;
-  let registeredRoot: GeneratedRootComponent | null = null;
-
-  globalObject.__BOBBY_GENERATED_EXTERNALS__ = {
-    react: React,
-    'react/jsx-runtime': ReactJsxRuntime,
-    'react-native': ReactNative,
-    '@bobby/runtime': bobbyRuntime,
-  };
-  globalObject.__BOBBY_REGISTER_GENERATED_APP__ = (root) => {
-    registeredRoot = root;
-  };
-
-  try {
-    const result = globalThis.eval(code) as unknown;
-    const root = registeredRoot ?? result;
-    if (typeof root !== 'function') {
-      throw new Error('Generated bundle did not return or register a React component.');
-    }
-
-    return root as GeneratedRootComponent;
-  } finally {
-    globalObject.__BOBBY_GENERATED_EXTERNALS__ = previousExternals;
-    globalObject.__BOBBY_REGISTER_GENERATED_APP__ = previousRegister;
-  }
-}
-
 export default function MicroMetroScreen() {
   const nativeAvailable = useMemo(() => isMicroMetroAvailable(), []);
   const { setRenderedApp } = useMicroMetroRenderState();
@@ -195,6 +118,8 @@ export default function MicroMetroScreen() {
   const [isBundling, setIsBundling] = useState(false);
   const [response, setResponse] = useState<MicroMetroBundleResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [widgetLaunchUrl, setWidgetLaunchUrl] = useState<string | null>(null);
+  const [widgetStatus, setWidgetStatus] = useState<string | null>(null);
   const [activityLog, setActivityLog] = useState<string[]>([]);
 
   const selectedProject =
@@ -256,6 +181,8 @@ export default function MicroMetroScreen() {
     if (nextProject && nextFileName) {
       setSelectedAppId(nextProject.id);
       setSelectedFileName(nextFileName);
+      setWidgetLaunchUrl(null);
+      setWidgetStatus(null);
       setSourceText(readGeneratedAppFile(nextProject.id, nextFileName));
       setIsDirty(false);
       appendLog(`Loaded ${nextProject.name} / ${nextFileName}`);
@@ -265,6 +192,8 @@ export default function MicroMetroScreen() {
   const selectApp = (project: StoredGeneratedApp) => {
     setSelectedAppId(project.id);
     setSelectedFileName(project.entryFile);
+    setWidgetLaunchUrl(null);
+    setWidgetStatus(null);
     setSourceText(readGeneratedAppFile(project.id, project.entryFile));
     setIsDirty(false);
     setResponse(null);
@@ -299,6 +228,8 @@ export default function MicroMetroScreen() {
     refreshProjects(true);
     setResponse(null);
     setError(null);
+    setWidgetLaunchUrl(null);
+    setWidgetStatus(null);
     setRenderedApp(null);
   };
 
@@ -322,6 +253,8 @@ export default function MicroMetroScreen() {
     setIsBundling(true);
     setError(null);
     setResponse(null);
+    setWidgetLaunchUrl(null);
+    setWidgetStatus(null);
     appendLog(`Bundling ${selectedProject.name}`, {
       root: selectedProject.nativeRoot,
       entryFile: selectedProject.entryFile,
@@ -357,6 +290,7 @@ export default function MicroMetroScreen() {
       if (bundleResponse.ok && bundleResponse.code) {
         appendLog('Evaluating generated bundle');
         const root = evaluateGeneratedBundle(bundleResponse.code);
+        const appUrl = createGeneratedAppUrl(selectedProject.id);
         setRenderedApp({
           appId: selectedProject.id,
           appName: selectedProject.name,
@@ -364,8 +298,10 @@ export default function MicroMetroScreen() {
           bundleArtifact: savedArtifact,
           renderedAt: new Date().toLocaleTimeString(),
         });
+        setWidgetLaunchUrl(appUrl);
+        setWidgetStatus(`Widget launch ready for ${selectedProject.name}`);
+        appendLog(`Widget launch URL ready for ${selectedProject.name}`, { url: appUrl });
         appendLog('Rendered generated app');
-        router.navigate('/generated-app');
       } else if (bundleResponse.diagnostics.length > 0) {
         appendLog('Bundle returned diagnostics; render skipped');
       } else {
@@ -484,6 +420,12 @@ export default function MicroMetroScreen() {
           <ThemedText style={styles.warningText}>
             Build and run the iOS app with the MicroMetro native module before bundling.
           </ThemedText>
+        ) : null}
+        {widgetStatus ? <ThemedText style={styles.successText}>{widgetStatus}</ThemedText> : null}
+        {widgetLaunchUrl ? (
+          <>
+            <ThemedText style={styles.mono}>Widget URL: {widgetLaunchUrl}</ThemedText>
+          </>
         ) : null}
       </ThemedView>
 
@@ -634,6 +576,11 @@ const styles = StyleSheet.create({
   },
   warningText: {
     color: '#9a5b00',
+    fontSize: 13,
+    lineHeight: 18,
+  },
+  successText: {
+    color: '#2f7d32',
     fontSize: 13,
     lineHeight: 18,
   },

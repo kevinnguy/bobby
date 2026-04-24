@@ -252,12 +252,12 @@ Exit criteria: a generated hello-world React Native app renders from on-device b
 ### Phase 6: Todo App Spike
 
 - [x] Generate a todo app project with at least three files.
-- [ ] Bundle it on device.
+- [x] Bundle it on device.
 - [x] Render it full-screen.
 - [ ] Persist todo state through Bobby runtime APIs.
-- [ ] Open it by deep link.
+- [x] Open it by deep link.
 
-Exit criteria: `bobby://apps/<id>` opens a todo app that was bundled on device from generated TSX.
+Exit criteria: a Bobby generated-app deep link opens a todo app that was bundled on device from generated TSX.
 
 ## Loader Risks
 
@@ -324,9 +324,9 @@ V0 is useful when:
 
 ## Immediate Next Steps
 
-1. Run the app in an iOS simulator and tap both generated apps in the Micro Metro tab to smoke-test seed, edit, bundle, and Rendered tab mounting.
+1. Manually test the widget flow on device/simulator: bundle Todo List and Timer App, add the Bobby App widget, edit the widget app selection, then tap the widget to open and render the selected app.
 2. Persist todo state through Bobby runtime APIs.
-3. Add a deep link path for `bobby://apps/<id>`.
+3. Move the generated app deep link from `bobby://generated-app?appId=<id>` to the planned `bobby://apps/<id>` shape.
 4. Measure bundle time for current fixtures.
 5. Tighten the CocoaPods Rust script outputs/release-path handling so Xcode stops warning that the script runs every build.
 
@@ -357,3 +357,5 @@ V0 is useful when:
 - 2026-04-24: Added visible Micro Metro activity logs and console traces for native module availability, file saves, bundle invocation, bundle results, evaluation, and render failures.
 - 2026-04-24: Moved the rendered generated app frame above the source editor and started persisting each generated JavaScript bundle under `Documents/generated-bundles/<app-id>/`, including a `latest.bundle.js` copy.
 - 2026-04-24: Added a dedicated Rendered tab backed by shared Micro Metro render state, moved generated app mounting there after successful bundle evaluation, and removed the rendered-app block from the Micro Metro editor screen.
+- 2026-04-24: Changed bundle-and-render to stay on Micro Metro and hydrate the Rendered tab from `latest.bundle.js` when opened via `bobby://generated-app?appId=<id>`.
+- 2026-04-24: Replaced the profile-download path with a configurable WidgetKit extension. Users can edit the Bobby App widget to choose Todo List or Timer App, and tapping the widget opens Bobby through the generated-app deep link.

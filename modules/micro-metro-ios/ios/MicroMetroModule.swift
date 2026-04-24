@@ -1,3 +1,4 @@
+import Foundation
 import ExpoModulesCore
 
 public final class MicroMetroModule: Module {

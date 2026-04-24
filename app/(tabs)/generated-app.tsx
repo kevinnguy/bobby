@@ -1,18 +1,149 @@
-import { router } from 'expo-router';
+import { router, useGlobalSearchParams } from 'expo-router';
+import {
+  Component,
+  type ErrorInfo,
+  type PropsWithChildren,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { MICRO_METRO_GENERATED_APPS } from '@/constants/micro-metro-generated-apps';
+import {
+  evaluateGeneratedBundle,
+  latestGeneratedBundleArtifact,
+  readLatestGeneratedBundle,
+} from '@/lib/micro-metro-runtime';
 import { useMicroMetroRenderState } from '@/lib/micro-metro-render-state';
 
-export default function GeneratedAppScreen() {
-  const { renderedApp } = useMicroMetroRenderState();
+function searchParamToString(value: string | string[] | undefined): string | null {
+  if (Array.isArray(value)) {
+    return value[0] ?? null;
+  }
 
-  if (renderedApp == null) {
+  return value ?? null;
+}
+
+type GeneratedAppErrorBoundaryProps = PropsWithChildren<{
+  appId: string;
+}>;
+
+type GeneratedAppErrorBoundaryState = {
+  error: string | null;
+};
+
+class GeneratedAppErrorBoundary extends Component<
+  GeneratedAppErrorBoundaryProps,
+  GeneratedAppErrorBoundaryState
+> {
+  state: GeneratedAppErrorBoundaryState = {
+    error: null,
+  };
+
+  static getDerivedStateFromError(error: unknown): GeneratedAppErrorBoundaryState {
+    return {
+      error: error instanceof Error ? error.message : String(error),
+    };
+  }
+
+  componentDidCatch(error: unknown, info: ErrorInfo) {
+    console.log('[generated-app]', 'Render failed', {
+      appId: this.props.appId,
+      error: error instanceof Error ? error.message : String(error),
+      componentStack: info.componentStack,
+    });
+  }
+
+  render() {
+    if (this.state.error) {
+      return (
+        <ThemedView style={styles.emptyContainer}>
+          <ThemedText type="title">Render Failed</ThemedText>
+          <ThemedText>{this.state.error}</ThemedText>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.navigate('/micro-metro')}
+            style={({ pressed }) => [styles.primaryAction, pressed && styles.buttonPressed]}>
+            <ThemedText style={styles.primaryActionText}>Open Micro Metro</ThemedText>
+          </Pressable>
+        </ThemedView>
+      );
+    }
+
+    return this.props.children;
+  }
+}
+
+export default function GeneratedAppScreen() {
+  const params = useGlobalSearchParams<{ appId?: string | string[] }>();
+  const requestedAppId = searchParamToString(params.appId);
+  const { renderedApp, setRenderedApp } = useMicroMetroRenderState();
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadingAppId, setLoadingAppId] = useState<string | null>(null);
+
+  const requestedTemplate = useMemo(
+    () => MICRO_METRO_GENERATED_APPS.find((template) => template.id === requestedAppId) ?? null,
+    [requestedAppId]
+  );
+  const visibleApp =
+    requestedAppId && renderedApp?.appId !== requestedAppId ? null : renderedApp;
+
+  useEffect(() => {
+    if (!requestedAppId || renderedApp?.appId === requestedAppId) {
+      setLoadingAppId(null);
+      setLoadError(null);
+      return;
+    }
+
+    console.log('[generated-app]', 'Loading generated app from deep link', {
+      requestedAppId,
+      mountedAppId: renderedApp?.appId ?? null,
+    });
+    setLoadingAppId(requestedAppId);
+    setLoadError(null);
+
+    try {
+      const code = readLatestGeneratedBundle(requestedAppId);
+      const root = evaluateGeneratedBundle(code);
+      setRenderedApp({
+        appId: requestedAppId,
+        appName: requestedTemplate?.name ?? requestedAppId,
+        root,
+        bundleArtifact: latestGeneratedBundleArtifact(requestedAppId),
+        renderedAt: new Date().toLocaleTimeString(),
+      });
+      console.log('[generated-app]', 'Loaded generated app from latest bundle', {
+        requestedAppId,
+        appName: requestedTemplate?.name ?? requestedAppId,
+      });
+      setLoadError(null);
+    } catch (nextError) {
+      const message = nextError instanceof Error ? nextError.message : String(nextError);
+      console.log('[generated-app]', 'Load failed', {
+        requestedAppId,
+        error: message,
+      });
+      setRenderedApp(null);
+      setLoadError(message);
+    } finally {
+      setLoadingAppId(null);
+    }
+  }, [renderedApp?.appId, requestedAppId, requestedTemplate?.name, setRenderedApp]);
+
+  if (visibleApp == null) {
     return (
       <ThemedView style={styles.emptyContainer}>
         <ThemedText type="title">Rendered App</ThemedText>
-        <ThemedText>No generated app is mounted yet.</ThemedText>
+        <ThemedText>
+          {loadingAppId
+            ? `Loading ${requestedTemplate?.name ?? loadingAppId}...`
+            : loadError
+              ? `Could not load ${requestedTemplate?.name ?? requestedAppId ?? 'generated app'}: ${loadError}`
+              : 'No generated app is mounted yet.'}
+        </ThemedText>
         <Pressable
           accessibilityRole="button"
           onPress={() => router.navigate('/micro-metro')}
@@ -23,21 +154,23 @@ export default function GeneratedAppScreen() {
     );
   }
 
-  const RenderedApp = renderedApp.root;
+  const RenderedApp = visibleApp.root;
 
   return (
     <View style={styles.container}>
       <ThemedView style={styles.statusBar}>
-        <ThemedText type="defaultSemiBold">{renderedApp.appName}</ThemedText>
-        <ThemedText style={styles.metaText}>Mounted {renderedApp.renderedAt}</ThemedText>
-        {renderedApp.bundleArtifact ? (
+        <ThemedText type="defaultSemiBold">{visibleApp.appName}</ThemedText>
+        <ThemedText style={styles.metaText}>Mounted {visibleApp.renderedAt}</ThemedText>
+        {visibleApp.bundleArtifact ? (
           <ThemedText style={styles.pathText}>
-            {renderedApp.bundleArtifact.latestNativePath}
+            {visibleApp.bundleArtifact.latestNativePath}
           </ThemedText>
         ) : null}
       </ThemedView>
       <View style={styles.appSurface}>
-        <RenderedApp />
+        <GeneratedAppErrorBoundary key={visibleApp.appId} appId={visibleApp.appId}>
+          <RenderedApp />
+        </GeneratedAppErrorBoundary>
       </View>
     </View>
   );
