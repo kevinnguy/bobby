@@ -3,6 +3,7 @@ import { Directory, File, Paths } from 'expo-file-system';
 import {
   MINI_APP_CREATE_TEMPLATES,
   TEMPLATE_APPS,
+  isDevOnlyTemplateAppId,
   templateAppManifest,
   type TemplateApp,
 } from '@/constants/template-apps';
@@ -180,6 +181,7 @@ function listMiniAppProjectsFromDisk(): MiniAppProject[] {
   const projects = appsRoot
     .list()
     .filter((entry): entry is Directory => entry instanceof Directory)
+    .filter((directory) => __DEV__ || !isDevOnlyTemplateAppId(directory.name))
     .map(projectFromDirectory);
 
   return sortProjects(projects);
@@ -326,6 +328,10 @@ export function updateMiniAppProjectMetadata(
 }
 
 export function getMiniAppProject(appId: string): MiniAppProject | null {
+  if (!__DEV__ && isDevOnlyTemplateAppId(appId)) {
+    return null;
+  }
+
   seedMiniAppProjects(false);
 
   const directory = generatedAppDirectory(appId);

@@ -4,6 +4,7 @@ export type TemplateApp = {
   description: string;
   entryFile: string;
   files: Record<string, string>;
+  devOnly?: boolean;
 };
 
 export type MiniAppCreateTemplate = {
@@ -16,7 +17,7 @@ export type MiniAppCreateTemplate = {
   createFiles: (appName: string) => Record<string, string>;
 };
 
-export const TEMPLATE_APPS: TemplateApp[] = [
+const ALL_TEMPLATE_APPS: TemplateApp[] = [
   {
     id: 'todo-list',
     name: 'Todo List',
@@ -475,6 +476,7 @@ const styles = StyleSheet.create({
     id: 'native-module-lab',
     name: 'Native Module Lab',
     description: 'A simple native-module smoke test that calls expo-haptics from a mini-app.',
+    devOnly: true,
     entryFile: 'index.tsx',
     files: {
       'index.tsx': `import { useState } from "react";
@@ -634,6 +636,20 @@ const styles = StyleSheet.create({
     },
   },
 ];
+
+const INCLUDE_DEV_TEMPLATE_APPS = typeof __DEV__ !== 'undefined' && __DEV__;
+
+export const TEMPLATE_APPS: TemplateApp[] = ALL_TEMPLATE_APPS.filter(
+  (template) => !template.devOnly || INCLUDE_DEV_TEMPLATE_APPS
+);
+
+const DEV_ONLY_TEMPLATE_APP_IDS = new Set(
+  ALL_TEMPLATE_APPS.filter((template) => template.devOnly).map((template) => template.id)
+);
+
+export function isDevOnlyTemplateAppId(appId: string): boolean {
+  return DEV_ONLY_TEMPLATE_APP_IDS.has(appId);
+}
 
 function createStarterFiles(appName: string): Record<string, string> {
   return {
