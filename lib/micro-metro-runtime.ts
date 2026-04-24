@@ -32,6 +32,10 @@ export function createGeneratedAppUrl(appId: string): string {
   return `bobby://generated-app?appId=${encodeURIComponent(appId)}`;
 }
 
+export function createGeneratedAppFullscreenUrl(appId: string): string {
+  return `bobby://generated-app-fullscreen?appId=${encodeURIComponent(appId)}`;
+}
+
 function generatedBundleDirectory(appId: string): Directory {
   return new Directory(Paths.document, GENERATED_BUNDLES_DIRECTORY, appId);
 }

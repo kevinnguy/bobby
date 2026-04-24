@@ -32,7 +32,7 @@ enum BobbyGeneratedApp: String, AppEnum {
   }
 
   var url: URL {
-    URL(string: "bobby://generated-app?appId=\(rawValue)")!
+    URL(string: "bobby://generated-app-fullscreen?appId=\(rawValue)")!
   }
 }
 

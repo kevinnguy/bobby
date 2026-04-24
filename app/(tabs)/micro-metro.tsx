@@ -17,7 +17,7 @@ import { ThemedView } from '@/components/themed-view';
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import { useMicroMetroRenderState } from '@/lib/micro-metro-render-state';
 import {
-  createGeneratedAppUrl,
+  createGeneratedAppFullscreenUrl,
   evaluateGeneratedBundle,
   toNativePath,
   writeGeneratedBundleArtifact,
@@ -290,7 +290,7 @@ export default function MicroMetroScreen() {
       if (bundleResponse.ok && bundleResponse.code) {
         appendLog('Evaluating generated bundle');
         const root = evaluateGeneratedBundle(bundleResponse.code);
-        const appUrl = createGeneratedAppUrl(selectedProject.id);
+        const appUrl = createGeneratedAppFullscreenUrl(selectedProject.id);
         setRenderedApp({
           appId: selectedProject.id,
           appName: selectedProject.name,
