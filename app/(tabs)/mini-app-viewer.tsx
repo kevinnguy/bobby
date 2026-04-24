@@ -1,10 +1,13 @@
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { GeneratedAppHost } from '@/components/generated-app-host';
 import { ThemedText } from '@/components/themed-text';
 import { getMiniAppProject } from '@/lib/mini-app-projects';
+
+const VIEWER_SAFE_AREA_EDGES = ['top'] as const;
 
 function searchParamToString(value: string | string[] | undefined): string | null {
   if (Array.isArray(value)) {
@@ -25,6 +28,11 @@ export default function MiniAppViewerScreen() {
   const appName = project?.name ?? appId ?? 'Mini App';
 
   const returnToChat = () => {
+    if (router.canGoBack()) {
+      router.back();
+      return;
+    }
+
     if (!appId) {
       router.replace('/');
       return;
@@ -34,7 +42,7 @@ export default function MiniAppViewerScreen() {
   };
 
   return (
-    <View style={styles.screen}>
+    <SafeAreaView edges={VIEWER_SAFE_AREA_EDGES} style={styles.screen}>
       <Stack.Screen options={{ headerShown: false }} />
       <Pressable
         accessibilityRole="button"
@@ -45,7 +53,7 @@ export default function MiniAppViewerScreen() {
       <View style={styles.appContainer}>
         <GeneratedAppHost chrome="fullscreen" />
       </View>
-    </View>
+    </SafeAreaView>
   );
 }
 
