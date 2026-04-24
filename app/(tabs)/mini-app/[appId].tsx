@@ -1,25 +1,41 @@
-import { Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  Stack,
+  router,
+  useFocusEffect,
+  useLocalSearchParams,
+} from "expo-router";
+import { useCallback, useMemo, useState } from "react";
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { IconSymbol } from '@/components/ui/icon-symbol';
-import { bundleMiniAppProject } from '@/lib/mini-app-bundler';
-import { getMiniAppProject, type MiniAppProject } from '@/lib/mini-app-projects';
-import { useMicroMetroRenderState } from '@/lib/micro-metro-render-state';
-import { isMicroMetroAvailable } from '@/modules/micro-metro-ios/src';
+import { ThemedText } from "@/components/themed-text";
+import { ThemedView } from "@/components/themed-view";
+import { IconSymbol } from "@/components/ui/icon-symbol";
+import { useMicroMetroRenderState } from "@/lib/micro-metro-render-state";
+import { bundleMiniAppProject } from "@/lib/mini-app-bundler";
+import {
+  getMiniAppProject,
+  type MiniAppProject,
+} from "@/lib/mini-app-projects";
+import { isMicroMetroAvailable } from "@/modules/micro-metro-ios/src";
 
 type ChatMessage = {
   id: string;
-  role: 'assistant' | 'user';
+  role: "assistant" | "user";
   text: string;
 };
 
-const CHAT_INPUT_SAFE_AREA_EDGES = ['bottom'] as const;
+const CHAT_INPUT_SAFE_AREA_EDGES = ["bottom"] as const;
 
-function searchParamToString(value: string | string[] | undefined): string | null {
+function searchParamToString(
+  value: string | string[] | undefined,
+): string | null {
   if (Array.isArray(value)) {
     return value[0] ?? null;
   }
@@ -42,14 +58,14 @@ export default function MiniAppChatScreen() {
   const { setRenderedApp } = useMicroMetroRenderState();
   const [project, setProject] = useState<MiniAppProject | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [draft, setDraft] = useState('');
+  const [draft, setDraft] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isBundling, setIsBundling] = useState(false);
 
   const loadProject = useCallback(() => {
     if (!appId) {
       setProject(null);
-      setError('No mini-app was selected.');
+      setError("No mini-app was selected.");
       return;
     }
 
@@ -59,8 +75,8 @@ export default function MiniAppChatScreen() {
       setMessages([
         {
           id: `${nextProject.id}-ready`,
-          role: 'assistant',
-          text: 'What would you like to change?',
+          role: "assistant",
+          text: "What would you like to change?",
         },
       ]);
       setError(null);
@@ -72,12 +88,7 @@ export default function MiniAppChatScreen() {
   useFocusEffect(loadProject);
 
   const returnToMiniAppList = useCallback(() => {
-    if (router.canGoBack()) {
-      router.back();
-      return;
-    }
-
-    router.replace('/');
+    router.dismissTo("/");
   }, []);
 
   const openSettings = useCallback(() => {
@@ -94,7 +105,7 @@ export default function MiniAppChatScreen() {
     }
 
     if (!nativeAvailable) {
-      setError('MicroMetro native module is unavailable in this build.');
+      setError("MicroMetro native module is unavailable in this build.");
       return;
     }
 
@@ -102,11 +113,14 @@ export default function MiniAppChatScreen() {
     setError(null);
 
     try {
-      const { response, root, savedArtifact } = await bundleMiniAppProject(project);
+      const { response, root, savedArtifact } =
+        await bundleMiniAppProject(project);
       if (!response.ok || !root) {
         const diagnostic = response.diagnostics[0];
         throw new Error(
-          diagnostic ? `${diagnostic.code}: ${diagnostic.message}` : 'Generated app did not render.'
+          diagnostic
+            ? `${diagnostic.code}: ${diagnostic.message}`
+            : "Generated app did not render.",
         );
       }
 
@@ -119,7 +133,9 @@ export default function MiniAppChatScreen() {
       });
       router.push(miniAppViewerPath(project.id));
     } catch (nextError) {
-      setError(nextError instanceof Error ? nextError.message : String(nextError));
+      setError(
+        nextError instanceof Error ? nextError.message : String(nextError),
+      );
     } finally {
       setIsBundling(false);
     }
@@ -135,25 +151,29 @@ export default function MiniAppChatScreen() {
       ...currentMessages,
       {
         id: `${Date.now()}`,
-        role: 'user',
+        role: "user",
         text,
       },
     ]);
-    setDraft('');
+    setDraft("");
   }, [draft]);
 
   return (
     <ThemedView style={styles.screen}>
       <Stack.Screen
         options={{
-          title: project?.name ?? 'Mini App',
+          title: project?.name ?? "Mini App",
           headerLeft: () => (
             <Pressable
               accessibilityLabel="Back to mini-app list"
               accessibilityRole="button"
               hitSlop={10}
               onPress={returnToMiniAppList}
-              style={({ pressed }) => [styles.headerButton, pressed && styles.buttonPressed]}>
+              style={({ pressed }) => [
+                styles.headerButton,
+                pressed && styles.buttonPressed,
+              ]}
+            >
               <IconSymbol name="chevron.left" size={24} color="#0a7ea4" />
             </Pressable>
           ),
@@ -169,7 +189,8 @@ export default function MiniAppChatScreen() {
                   styles.headerButton,
                   pressed && styles.buttonPressed,
                   !project && styles.buttonDisabled,
-                ]}>
+                ]}
+              >
                 <IconSymbol name="gearshape.fill" size={22} color="#53606b" />
               </Pressable>
               <Pressable
@@ -182,7 +203,8 @@ export default function MiniAppChatScreen() {
                   styles.headerButton,
                   (pressed || isBundling) && styles.buttonPressed,
                   (!project || isBundling) && styles.buttonDisabled,
-                ]}>
+                ]}
+              >
                 <IconSymbol name="play.fill" size={24} color="#0a7ea4" />
               </Pressable>
             </View>
@@ -196,13 +218,19 @@ export default function MiniAppChatScreen() {
             key={message.id}
             style={[
               styles.bubble,
-              message.role === 'user' ? styles.userBubble : styles.assistantBubble,
-            ]}>
+              message.role === "user"
+                ? styles.userBubble
+                : styles.assistantBubble,
+            ]}
+          >
             <ThemedText
               style={[
                 styles.bubbleText,
-                message.role === 'user' ? styles.userBubbleText : styles.assistantBubbleText,
-              ]}>
+                message.role === "user"
+                  ? styles.userBubbleText
+                  : styles.assistantBubbleText,
+              ]}
+            >
               {message.text}
             </ThemedText>
           </View>
@@ -210,7 +238,7 @@ export default function MiniAppChatScreen() {
         {isBundling ? (
           <View style={[styles.bubble, styles.assistantBubble]}>
             <ThemedText style={[styles.bubbleText, styles.assistantBubbleText]}>
-              Rendering {project?.name ?? 'mini-app'}...
+              Rendering {project?.name ?? "mini-app"}...
             </ThemedText>
           </View>
         ) : null}
@@ -239,7 +267,8 @@ export default function MiniAppChatScreen() {
             styles.sendButton,
             pressed && styles.buttonPressed,
             !draft.trim() && styles.buttonDisabled,
-          ]}>
+          ]}
+        >
           <ThemedText style={styles.sendButtonText}>Send</ThemedText>
         </Pressable>
       </SafeAreaView>
@@ -252,14 +281,14 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   headerActions: {
-    alignItems: 'center',
-    flexDirection: 'row',
+    alignItems: "center",
+    flexDirection: "row",
     gap: 6,
   },
   headerButton: {
-    alignItems: 'center',
+    alignItems: "center",
     height: 36,
-    justifyContent: 'center',
+    justifyContent: "center",
     width: 36,
   },
   messageList: {
@@ -269,52 +298,52 @@ const styles = StyleSheet.create({
   },
   bubble: {
     borderRadius: 8,
-    maxWidth: '84%',
+    maxWidth: "84%",
     paddingHorizontal: 12,
     paddingVertical: 10,
   },
   assistantBubble: {
-    alignSelf: 'flex-start',
-    backgroundColor: '#eef3f6',
+    alignSelf: "flex-start",
+    backgroundColor: "#eef3f6",
   },
   userBubble: {
-    alignSelf: 'flex-end',
-    backgroundColor: '#0a7ea4',
+    alignSelf: "flex-end",
+    backgroundColor: "#0a7ea4",
   },
   errorBubble: {
-    alignSelf: 'flex-start',
-    backgroundColor: '#fdecec',
+    alignSelf: "flex-start",
+    backgroundColor: "#fdecec",
   },
   bubbleText: {
     fontSize: 15,
     lineHeight: 21,
   },
   assistantBubbleText: {
-    color: '#172026',
+    color: "#172026",
   },
   userBubbleText: {
-    color: '#ffffff',
+    color: "#ffffff",
   },
   errorText: {
-    color: '#9d2424',
+    color: "#9d2424",
     fontSize: 15,
     lineHeight: 21,
   },
   composer: {
-    alignItems: 'flex-end',
-    backgroundColor: '#ffffff',
-    borderTopColor: '#d0d7de',
+    alignItems: "flex-end",
+    backgroundColor: "#ffffff",
+    borderTopColor: "#d0d7de",
     borderTopWidth: StyleSheet.hairlineWidth,
-    flexDirection: 'row',
+    flexDirection: "row",
     gap: 10,
     padding: 12,
   },
   input: {
-    backgroundColor: '#f6f8fa',
-    borderColor: '#d0d7de',
+    backgroundColor: "#f6f8fa",
+    borderColor: "#d0d7de",
     borderRadius: 8,
     borderWidth: StyleSheet.hairlineWidth,
-    color: '#172026',
+    color: "#172026",
     flex: 1,
     fontSize: 16,
     lineHeight: 22,
@@ -324,16 +353,16 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   sendButton: {
-    alignItems: 'center',
-    backgroundColor: '#0a7ea4',
+    alignItems: "center",
+    backgroundColor: "#0a7ea4",
     borderRadius: 8,
     height: 44,
-    justifyContent: 'center',
+    justifyContent: "center",
     paddingHorizontal: 14,
   },
   sendButtonText: {
-    color: '#ffffff',
-    fontWeight: '700',
+    color: "#ffffff",
+    fontWeight: "700",
   },
   buttonPressed: {
     opacity: 0.72,
