@@ -1,0 +1,284 @@
+import { Directory, File, Paths } from 'expo-file-system';
+
+import {
+  generatedAppManifest,
+  MICRO_METRO_GENERATED_APPS,
+  type MicroMetroGeneratedAppTemplate,
+} from '@/constants/micro-metro-generated-apps';
+import { toNativePath } from '@/lib/micro-metro-runtime';
+
+export type MiniAppProjectSource = 'template' | 'custom';
+
+export type MiniAppProject = {
+  id: string;
+  name: string;
+  description: string;
+  entryFile: string;
+  fileNames: string[];
+  directoryUri: string;
+  nativeRoot: string;
+  source: MiniAppProjectSource;
+};
+
+type MiniAppManifest = {
+  id?: string;
+  name?: string;
+  description?: string;
+  entryFile?: string;
+  files?: unknown;
+};
+
+type MiniAppSeed = {
+  id: string;
+  name: string;
+  description: string;
+  entryFile: string;
+  files: Record<string, string>;
+};
+
+export const GENERATED_APPS_DIRECTORY = 'generated-apps';
+export const MANIFEST_FILE = 'bobby.app.json';
+
+const TEMPLATE_BY_ID = new Map(MICRO_METRO_GENERATED_APPS.map((template) => [template.id, template]));
+
+export function generatedAppsRootDirectory(): Directory {
+  return new Directory(Paths.document, GENERATED_APPS_DIRECTORY);
+}
+
+export function generatedAppDirectory(appId: string): Directory {
+  return new Directory(Paths.document, GENERATED_APPS_DIRECTORY, appId);
+}
+
+function miniAppManifest(project: MiniAppSeed): string {
+  return `${JSON.stringify(
+    {
+      id: project.id,
+      name: project.name,
+      description: project.description,
+      entryFile: project.entryFile,
+      files: Object.keys(project.files),
+    },
+    null,
+    2
+  )}\n`;
+}
+
+function templateFiles(template: MicroMetroGeneratedAppTemplate): Record<string, string> {
+  return {
+    ...template.files,
+    [MANIFEST_FILE]: generatedAppManifest(template),
+  };
+}
+
+function customProjectFiles(project: MiniAppSeed): Record<string, string> {
+  return {
+    ...project.files,
+    [MANIFEST_FILE]: miniAppManifest(project),
+  };
+}
+
+function writeTextFile(
+  directory: Directory,
+  name: string,
+  contents: string,
+  overwrite: boolean
+): void {
+  const file = new File(directory, name);
+  if (!overwrite && file.exists) {
+    return;
+  }
+
+  file.create({ overwrite: true });
+  file.write(contents);
+}
+
+function readManifest(directory: Directory): MiniAppManifest | null {
+  const manifestFile = new File(directory, MANIFEST_FILE);
+  if (!manifestFile.exists) {
+    return null;
+  }
+
+  try {
+    return JSON.parse(manifestFile.textSync()) as MiniAppManifest;
+  } catch {
+    return null;
+  }
+}
+
+function fileNamesFromDirectory(directory: Directory): string[] {
+  if (!directory.exists) {
+    return [];
+  }
+
+  return directory
+    .list()
+    .filter((entry): entry is File => entry instanceof File)
+    .map((file) => file.name)
+    .sort((left, right) => left.localeCompare(right));
+}
+
+function fileNamesFromManifest(manifest: MiniAppManifest | null, directory: Directory): string[] {
+  const manifestFileNames = Array.isArray(manifest?.files)
+    ? manifest.files.filter((fileName): fileName is string => typeof fileName === 'string')
+    : [];
+  const fileNames = manifestFileNames.length > 0 ? manifestFileNames : fileNamesFromDirectory(directory);
+
+  if (!fileNames.includes(MANIFEST_FILE) && new File(directory, MANIFEST_FILE).exists) {
+    return [...fileNames, MANIFEST_FILE];
+  }
+
+  return fileNames;
+}
+
+function projectFromDirectory(directory: Directory): MiniAppProject {
+  const manifest = readManifest(directory);
+  const id = manifest?.id ?? directory.name;
+  const template = TEMPLATE_BY_ID.get(id);
+  const fileNames = fileNamesFromManifest(manifest, directory);
+
+  return {
+    id,
+    name: manifest?.name ?? template?.name ?? id,
+    description:
+      manifest?.description ?? template?.description ?? 'An editable mini-app stored in Documents.',
+    entryFile: manifest?.entryFile ?? template?.entryFile ?? 'index.jsx',
+    fileNames,
+    directoryUri: directory.uri,
+    nativeRoot: toNativePath(directory.uri),
+    source: template ? 'template' : 'custom',
+  };
+}
+
+function sortProjects(projects: MiniAppProject[]): MiniAppProject[] {
+  const templateOrder = new Map(
+    MICRO_METRO_GENERATED_APPS.map((template, index) => [template.id, index])
+  );
+
+  return [...projects].sort((left, right) => {
+    const leftTemplateIndex = templateOrder.get(left.id);
+    const rightTemplateIndex = templateOrder.get(right.id);
+    if (leftTemplateIndex != null && rightTemplateIndex != null) {
+      return leftTemplateIndex - rightTemplateIndex;
+    }
+    if (leftTemplateIndex != null) {
+      return -1;
+    }
+    if (rightTemplateIndex != null) {
+      return 1;
+    }
+
+    return left.name.localeCompare(right.name);
+  });
+}
+
+export function listMiniAppProjects(): MiniAppProject[] {
+  const appsRoot = generatedAppsRootDirectory();
+  appsRoot.create({ idempotent: true, intermediates: true });
+
+  const projects = appsRoot
+    .list()
+    .filter((entry): entry is Directory => entry instanceof Directory)
+    .map(projectFromDirectory);
+
+  return sortProjects(projects);
+}
+
+export function seedMiniAppProjects(overwrite = false): MiniAppProject[] {
+  const appsRoot = generatedAppsRootDirectory();
+  appsRoot.create({ idempotent: true, intermediates: true });
+
+  for (const template of MICRO_METRO_GENERATED_APPS) {
+    const directory = generatedAppDirectory(template.id);
+    directory.create({ idempotent: true, intermediates: true });
+
+    for (const [fileName, contents] of Object.entries(templateFiles(template))) {
+      writeTextFile(directory, fileName, contents, overwrite);
+    }
+  }
+
+  return listMiniAppProjects();
+}
+
+function createStarterCode(appName: string): string {
+  return `import { StyleSheet, Text, View } from "react-native";
+
+export default function MiniApp() {
+  return (
+    <View style={styles.screen}>
+      <Text style={styles.title}>${appName}</Text>
+      <Text style={styles.subtitle}>Ready to edit.</Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: {
+    alignItems: "center",
+    flex: 1,
+    gap: 8,
+    justifyContent: "center",
+    padding: 20
+  },
+  title: {
+    color: "#172026",
+    fontSize: 28,
+    fontWeight: "800"
+  },
+  subtitle: {
+    color: "#53606b",
+    fontSize: 16
+  }
+});
+`;
+}
+
+export function createMiniAppProject(): MiniAppProject {
+  const existingProjects = listMiniAppProjects();
+  const existingIds = new Set(existingProjects.map((project) => project.id));
+  let nextIndex = existingProjects.length + 1;
+  let id = `mini-app-${nextIndex}`;
+
+  while (existingIds.has(id)) {
+    nextIndex += 1;
+    id = `mini-app-${nextIndex}`;
+  }
+
+  const name = `Mini App ${nextIndex}`;
+  const project: MiniAppSeed = {
+    id,
+    name,
+    description: 'A new editable mini-app.',
+    entryFile: 'index.jsx',
+    files: {
+      'index.jsx': createStarterCode(name),
+    },
+  };
+  const directory = generatedAppDirectory(id);
+  directory.create({ idempotent: true, intermediates: true });
+
+  for (const [fileName, contents] of Object.entries(customProjectFiles(project))) {
+    writeTextFile(directory, fileName, contents, true);
+  }
+
+  return projectFromDirectory(directory);
+}
+
+export function getMiniAppProject(appId: string): MiniAppProject | null {
+  seedMiniAppProjects(false);
+
+  const directory = generatedAppDirectory(appId);
+  if (!directory.exists) {
+    return null;
+  }
+
+  return projectFromDirectory(directory);
+}
+
+export function readMiniAppFile(appId: string, fileName: string): string {
+  const file = new File(generatedAppDirectory(appId), fileName);
+  return file.exists ? file.textSync() : '';
+}
+
+export function writeMiniAppFile(appId: string, fileName: string, contents: string): void {
+  writeTextFile(generatedAppDirectory(appId), fileName, contents, true);
+}

@@ -1,118 +1,43 @@
-import { Directory, File, Paths } from 'expo-file-system';
+import { useGlobalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import {
-  bundleProject,
   isMicroMetroAvailable,
   type MicroMetroBundleResponse,
 } from '@/modules/micro-metro-ios/src';
-import {
-  generatedAppManifest,
-  MICRO_METRO_GENERATED_APPS,
-  type MicroMetroGeneratedAppTemplate,
-} from '@/constants/micro-metro-generated-apps';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { IconSymbol } from '@/components/ui/icon-symbol';
-import { useMicroMetroRenderState } from '@/lib/micro-metro-render-state';
+import { bundleMiniAppProject } from '@/lib/mini-app-bundler';
 import {
-  createGeneratedAppFullscreenUrl,
-  evaluateGeneratedBundle,
-  toNativePath,
-  writeGeneratedBundleArtifact,
-  type GeneratedBundleArtifact,
-} from '@/lib/micro-metro-runtime';
+  readMiniAppFile,
+  seedMiniAppProjects,
+  type MiniAppProject,
+  writeMiniAppFile,
+} from '@/lib/mini-app-projects';
+import { useMicroMetroRenderState } from '@/lib/micro-metro-render-state';
+import { createGeneratedAppFullscreenUrl } from '@/lib/micro-metro-runtime';
 
-type StoredGeneratedApp = {
-  id: string;
-  name: string;
-  description: string;
-  entryFile: string;
-  fileNames: string[];
-  directoryUri: string;
-  nativeRoot: string;
-};
-
-const GENERATED_APPS_DIRECTORY = 'generated-apps';
-const MANIFEST_FILE = 'bobby.app.json';
 const PREVIEW_CODE_LIMIT = 700;
 const ACTIVITY_LOG_LIMIT = 12;
 
-function generatedAppsRootDirectory(): Directory {
-  return new Directory(Paths.document, GENERATED_APPS_DIRECTORY);
-}
-
-function generatedAppDirectory(appId: string): Directory {
-  return new Directory(Paths.document, GENERATED_APPS_DIRECTORY, appId);
-}
-
-function templateFiles(template: MicroMetroGeneratedAppTemplate): Record<string, string> {
-  return {
-    ...template.files,
-    [MANIFEST_FILE]: generatedAppManifest(template),
-  };
-}
-
-function writeTextFile(
-  directory: Directory,
-  name: string,
-  contents: string,
-  overwrite: boolean
-): void {
-  const file = new File(directory, name);
-  if (!overwrite && file.exists) {
-    return;
+function searchParamToString(value: string | string[] | undefined): string | null {
+  if (Array.isArray(value)) {
+    return value[0] ?? null;
   }
 
-  file.create({ overwrite: true });
-  file.write(contents);
-}
-
-function seedGeneratedApps(overwrite = false): StoredGeneratedApp[] {
-  const appsRoot = generatedAppsRootDirectory();
-  appsRoot.create({ idempotent: true, intermediates: true });
-
-  return MICRO_METRO_GENERATED_APPS.map((template) => {
-    const directory = generatedAppDirectory(template.id);
-    directory.create({ idempotent: true, intermediates: true });
-
-    const files = templateFiles(template);
-    for (const [fileName, contents] of Object.entries(files)) {
-      writeTextFile(directory, fileName, contents, overwrite);
-    }
-
-    return {
-      id: template.id,
-      name: template.name,
-      description: template.description,
-      entryFile: template.entryFile,
-      fileNames: Object.keys(files),
-      directoryUri: directory.uri,
-      nativeRoot: toNativePath(directory.uri),
-    };
-  });
-}
-
-function readGeneratedAppFile(appId: string, fileName: string): string {
-  const file = new File(generatedAppDirectory(appId), fileName);
-  return file.exists ? file.textSync() : '';
-}
-
-function writeGeneratedAppFile(appId: string, fileName: string, contents: string): void {
-  writeTextFile(generatedAppDirectory(appId), fileName, contents, true);
+  return value ?? null;
 }
 
 export default function MicroMetroScreen() {
+  const params = useGlobalSearchParams<{ appId?: string | string[] }>();
+  const requestedAppId = searchParamToString(params.appId);
   const nativeAvailable = useMemo(() => isMicroMetroAvailable(), []);
   const { setRenderedApp } = useMicroMetroRenderState();
-  const [projects, setProjects] = useState<StoredGeneratedApp[]>([]);
-  const [selectedAppId, setSelectedAppId] = useState(
-    () => MICRO_METRO_GENERATED_APPS[0]?.id ?? 'todo-list'
-  );
-  const [selectedFileName, setSelectedFileName] = useState(
-    () => MICRO_METRO_GENERATED_APPS[0]?.entryFile ?? 'index.jsx'
-  );
+  const [projects, setProjects] = useState<MiniAppProject[]>([]);
+  const [selectedAppId, setSelectedAppId] = useState(() => requestedAppId ?? 'todo-list');
+  const [selectedFileName, setSelectedFileName] = useState('index.jsx');
   const [sourceText, setSourceText] = useState('');
   const [isDirty, setIsDirty] = useState(false);
   const [isBundling, setIsBundling] = useState(false);
@@ -148,26 +73,29 @@ export default function MicroMetroScreen() {
 
   useEffect(() => {
     try {
-      const nextProjects = seedGeneratedApps(false);
-      const firstProject = nextProjects[0] ?? null;
+      const nextProjects = seedMiniAppProjects(false);
+      const targetProject =
+        (requestedAppId
+          ? nextProjects.find((project) => project.id === requestedAppId)
+          : nextProjects[0]) ?? null;
       setProjects(nextProjects);
       appendLog(`Seeded ${nextProjects.length} generated apps`);
 
-      if (firstProject) {
-        setSelectedAppId(firstProject.id);
-        setSelectedFileName(firstProject.entryFile);
-        setSourceText(readGeneratedAppFile(firstProject.id, firstProject.entryFile));
-        appendLog(`Loaded ${firstProject.name} / ${firstProject.entryFile}`);
+      if (targetProject) {
+        setSelectedAppId(targetProject.id);
+        setSelectedFileName(targetProject.entryFile);
+        setSourceText(readMiniAppFile(targetProject.id, targetProject.entryFile));
+        appendLog(`Loaded ${targetProject.name} / ${targetProject.entryFile}`);
       }
     } catch (nextError) {
       const message = nextError instanceof Error ? nextError.message : String(nextError);
       setError(message);
       appendLog(`Seed failed: ${message}`);
     }
-  }, [appendLog]);
+  }, [appendLog, requestedAppId]);
 
   const refreshProjects = (overwrite = false) => {
-    const nextProjects = seedGeneratedApps(overwrite);
+    const nextProjects = seedMiniAppProjects(overwrite);
     setProjects(nextProjects);
     appendLog(overwrite ? 'Reset generated app seed files' : 'Refreshed generated app files');
 
@@ -183,18 +111,18 @@ export default function MicroMetroScreen() {
       setSelectedFileName(nextFileName);
       setWidgetLaunchUrl(null);
       setWidgetStatus(null);
-      setSourceText(readGeneratedAppFile(nextProject.id, nextFileName));
+      setSourceText(readMiniAppFile(nextProject.id, nextFileName));
       setIsDirty(false);
       appendLog(`Loaded ${nextProject.name} / ${nextFileName}`);
     }
   };
 
-  const selectApp = (project: StoredGeneratedApp) => {
+  const selectApp = (project: MiniAppProject) => {
     setSelectedAppId(project.id);
     setSelectedFileName(project.entryFile);
     setWidgetLaunchUrl(null);
     setWidgetStatus(null);
-    setSourceText(readGeneratedAppFile(project.id, project.entryFile));
+    setSourceText(readMiniAppFile(project.id, project.entryFile));
     setIsDirty(false);
     setResponse(null);
     setError(null);
@@ -208,7 +136,7 @@ export default function MicroMetroScreen() {
     }
 
     setSelectedFileName(fileName);
-    setSourceText(readGeneratedAppFile(selectedProject.id, fileName));
+    setSourceText(readMiniAppFile(selectedProject.id, fileName));
     setIsDirty(false);
     appendLog(`Opened ${selectedProject.name} / ${fileName}`);
   };
@@ -219,7 +147,7 @@ export default function MicroMetroScreen() {
       return;
     }
 
-    writeGeneratedAppFile(selectedProject.id, selectedFileName, sourceText);
+    writeMiniAppFile(selectedProject.id, selectedFileName, sourceText);
     setIsDirty(false);
     appendLog(`Saved ${selectedProject.name} / ${selectedFileName}`);
   };
@@ -262,15 +190,13 @@ export default function MicroMetroScreen() {
 
     try {
       if (isDirty) {
-        writeGeneratedAppFile(selectedProject.id, selectedFileName, sourceText);
+        writeMiniAppFile(selectedProject.id, selectedFileName, sourceText);
         setIsDirty(false);
         appendLog(`Autosaved ${selectedProject.name} / ${selectedFileName}`);
       }
 
-      const bundleResponse = await bundleProject(
-        selectedProject.nativeRoot,
-        selectedProject.entryFile
-      );
+      const { response: bundleResponse, savedArtifact, root } =
+        await bundleMiniAppProject(selectedProject);
       setResponse(bundleResponse);
       appendLog(`Bundle finished: ${bundleResponse.ok ? 'ok' : 'failed'}`, {
         modules: bundleResponse.modules.length,
@@ -278,18 +204,15 @@ export default function MicroMetroScreen() {
         codeLength: bundleResponse.code?.length ?? 0,
       });
 
-      let savedArtifact: GeneratedBundleArtifact | null = null;
-      if (bundleResponse.code) {
-        savedArtifact = writeGeneratedBundleArtifact(selectedProject.id, bundleResponse.code);
+      if (savedArtifact) {
         appendLog(`Saved bundle ${savedArtifact.fileName}`, {
           path: savedArtifact.nativePath,
           latest: savedArtifact.latestNativePath,
         });
       }
 
-      if (bundleResponse.ok && bundleResponse.code) {
+      if (bundleResponse.ok && root) {
         appendLog('Evaluating generated bundle');
-        const root = evaluateGeneratedBundle(bundleResponse.code);
         const appUrl = createGeneratedAppFullscreenUrl(selectedProject.id);
         setRenderedApp({
           appId: selectedProject.id,

@@ -443,6 +443,7 @@ export function generatedAppManifest(template: MicroMetroGeneratedAppTemplate): 
     {
       id: template.id,
       name: template.name,
+      description: template.description,
       entryFile: template.entryFile,
       files: Object.keys(template.files),
     },

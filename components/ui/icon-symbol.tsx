@@ -16,7 +16,9 @@ type IconSymbolName = keyof typeof MAPPING;
 const MAPPING = {
   'house.fill': 'home',
   'paperplane.fill': 'send',
+  plus: 'add',
   'play.fill': 'play-arrow',
+  'gearshape.fill': 'settings',
   'doc.text': 'description',
   'square.and.arrow.down': 'save',
   'arrow.counterclockwise': 'refresh',

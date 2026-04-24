@@ -1,43 +1,20 @@
-import { Tabs } from 'expo-router';
+import { Stack } from 'expo-router';
 
-import { HapticTab } from '@/components/haptic-tab';
-import { IconSymbol } from '@/components/ui/icon-symbol';
-import { Colors } from '@/constants/theme';
-import { useColorScheme } from '@/hooks/use-color-scheme';
-
-export default function TabLayout() {
-  const colorScheme = useColorScheme();
-
+export default function AppLayout() {
   return (
-    <Tabs
-      initialRouteName="micro-metro"
+    <Stack
       screenOptions={{
-        tabBarActiveTintColor: Colors[colorScheme ?? 'light'].tint,
-        headerShown: false,
-        tabBarButton: HapticTab,
+        headerShadowVisible: false,
+        headerStyle: {
+          backgroundColor: '#ffffff',
+        },
+        headerTintColor: '#172026',
       }}>
-      <Tabs.Screen
-        name="index"
-        options={{
-          href: null,
-        }}
-      />
-      <Tabs.Screen
-        name="micro-metro"
-        options={{
-          title: 'Micro Metro',
-          tabBarIcon: ({ color }) => (
-            <IconSymbol size={28} name="chevron.left.forwardslash.chevron.right" color={color} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="generated-app"
-        options={{
-          title: 'Rendered',
-          tabBarIcon: ({ color }) => <IconSymbol size={28} name="play.fill" color={color} />,
-        }}
-      />
-    </Tabs>
+      <Stack.Screen name="index" options={{ title: 'Mini Apps' }} />
+      <Stack.Screen name="mini-app/[appId]" options={{ title: 'Mini App' }} />
+      <Stack.Screen name="mini-app-viewer" options={{ headerShown: false }} />
+      <Stack.Screen name="micro-metro" options={{ title: 'Mini App Settings' }} />
+      <Stack.Screen name="generated-app" options={{ title: 'Rendered' }} />
+    </Stack>
   );
 }
