@@ -171,11 +171,58 @@ fn records_local_dependency_targets() {
 fn allows_bobby_provided_native_module_externals() {
     let resolver = SourceResolver::new(ResolveConfig::default());
     let importer = fixture_path(&["tests", "fixtures", "hello_app", "index.tsx"]);
+    let expected_externals = [
+        "@expo/vector-icons",
+        "@react-navigation/bottom-tabs",
+        "@react-navigation/elements",
+        "@react-navigation/native",
+        "@stripe/stripe-react-native",
+        "expo",
+        "expo-brightness",
+        "expo-cellular",
+        "expo-constants",
+        "expo-contacts",
+        "expo-font",
+        "expo-haptics",
+        "expo-image",
+        "expo-linking",
+        "expo-mail-composer",
+        "expo-navigation-bar",
+        "expo-router",
+        "expo-screen-orientation",
+        "expo-sensors",
+        "expo-splash-screen",
+        "expo-status-bar",
+        "expo-symbols",
+        "expo-system-ui",
+        "expo-task-manager",
+        "expo-tracking-transparency",
+        "expo-web-browser",
+        "react",
+        "react-dom",
+        "react/jsx-runtime",
+        "react-native",
+        "react-native-gesture-handler",
+        "react-native-reanimated",
+        "react-native-safe-area-context",
+        "react-native-screens",
+        "react-native-web",
+        "react-native-worklets",
+        "@bobby/runtime",
+    ];
 
-    for specifier in ["react-native-safe-area-context", "expo-haptics"] {
+    assert_eq!(
+        resolver.config().externals,
+        expected_externals
+            .iter()
+            .map(|specifier| specifier.to_string())
+            .collect::<Vec<_>>()
+    );
+
+    for specifier in expected_externals {
         let resolved = resolver
             .resolve(&importer, specifier)
-            .expect("Bobby-provided native module should be a runtime external");
+            .expect("Bobby-provided dependency should be a runtime external");
 
         assert_eq!(
             resolved,

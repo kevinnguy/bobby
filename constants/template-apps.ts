@@ -471,6 +471,168 @@ const styles = StyleSheet.create({
 `,
     },
   },
+  {
+    id: 'native-module-lab',
+    name: 'Native Module Lab',
+    description: 'A simple native-module smoke test that calls expo-haptics from a mini-app.',
+    entryFile: 'index.tsx',
+    files: {
+      'index.tsx': `import { useState } from "react";
+import * as Haptics from "expo-haptics";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+
+type FeedbackTone = "selection" | "medium" | "success";
+
+function labelForTone(tone: FeedbackTone): string {
+  if (tone === "selection") {
+    return "Selection";
+  }
+  if (tone === "success") {
+    return "Success";
+  }
+  return "Medium impact";
+}
+
+export default function NativeModuleLab() {
+  const [isCalling, setIsCalling] = useState(false);
+  const [lastFeedback, setLastFeedback] = useState("No native module call yet.");
+
+  async function triggerFeedback(tone: FeedbackTone) {
+    setIsCalling(true);
+    setLastFeedback("Calling " + labelForTone(tone) + "...");
+
+    try {
+      if (tone === "selection") {
+        await Haptics.selectionAsync();
+      } else if (tone === "success") {
+        await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      } else {
+        await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      }
+
+      setLastFeedback(labelForTone(tone) + " completed through expo-haptics.");
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      setLastFeedback("Haptics failed: " + message);
+    } finally {
+      setIsCalling(false);
+    }
+  }
+
+  return (
+    <View style={styles.screen}>
+      <View style={styles.header}>
+        <Text style={styles.eyebrow}>Native module test</Text>
+        <Text style={styles.title}>Expo Haptics</Text>
+        <Text style={styles.subtitle}>
+          These buttons call a native module exported by the Bobby host app.
+        </Text>
+      </View>
+
+      <View style={styles.controls}>
+        <Pressable
+          disabled={isCalling}
+          onPress={function handleSelection() { void triggerFeedback("selection"); }}
+          style={[styles.button, isCalling && styles.buttonDisabled]}>
+          <Text style={styles.buttonText}>Selection</Text>
+        </Pressable>
+        <Pressable
+          disabled={isCalling}
+          onPress={function handleImpact() { void triggerFeedback("medium"); }}
+          style={[styles.button, styles.buttonSecondary, isCalling && styles.buttonDisabled]}>
+          <Text style={styles.buttonText}>Impact</Text>
+        </Pressable>
+        <Pressable
+          disabled={isCalling}
+          onPress={function handleSuccess() { void triggerFeedback("success"); }}
+          style={[styles.button, styles.buttonSuccess, isCalling && styles.buttonDisabled]}>
+          <Text style={styles.buttonText}>Success</Text>
+        </Pressable>
+      </View>
+
+      <View style={styles.statusPanel}>
+        <Text style={styles.statusLabel}>Last call</Text>
+        <Text style={styles.statusText}>{lastFeedback}</Text>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: {
+    gap: 16,
+    padding: 16
+  },
+  header: {
+    backgroundColor: "#172026",
+    borderRadius: 8,
+    gap: 8,
+    padding: 18
+  },
+  eyebrow: {
+    color: "#9bd8ea",
+    fontSize: 12,
+    fontWeight: "800",
+    textTransform: "uppercase"
+  },
+  title: {
+    color: "#ffffff",
+    fontSize: 30,
+    fontWeight: "800"
+  },
+  subtitle: {
+    color: "#d9e8ee",
+    fontSize: 15,
+    lineHeight: 21
+  },
+  controls: {
+    gap: 10
+  },
+  button: {
+    alignItems: "center",
+    backgroundColor: "#0a7ea4",
+    borderRadius: 8,
+    minHeight: 48,
+    justifyContent: "center",
+    paddingHorizontal: 16
+  },
+  buttonSecondary: {
+    backgroundColor: "#53606b"
+  },
+  buttonSuccess: {
+    backgroundColor: "#2f7d32"
+  },
+  buttonDisabled: {
+    opacity: 0.55
+  },
+  buttonText: {
+    color: "#ffffff",
+    fontSize: 16,
+    fontWeight: "800"
+  },
+  statusPanel: {
+    backgroundColor: "#f7f9fb",
+    borderColor: "#dbe3ea",
+    borderRadius: 8,
+    borderWidth: 1,
+    gap: 6,
+    padding: 14
+  },
+  statusLabel: {
+    color: "#53606b",
+    fontSize: 12,
+    fontWeight: "800",
+    textTransform: "uppercase"
+  },
+  statusText: {
+    color: "#172026",
+    fontSize: 16,
+    lineHeight: 22
+  }
+});
+`,
+    },
+  },
 ];
 
 function createStarterFiles(appName: string): Record<string, string> {

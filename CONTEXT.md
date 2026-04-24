@@ -38,7 +38,7 @@ Bundling path:
 
 The Rust bundler handles local graph traversal, JSON modules, static `require("...")`, ESM import/export lowering, deterministic module IDs, structured diagnostics, and a small JS runtime wrapper. Dynamic requires and unsupported external packages are rejected.
 
-Whitelisted runtime externals are provided from `lib/micro-metro-runtime.ts`: `react`, `react/jsx-runtime`, `react-native`, `react-native-safe-area-context`, `expo-haptics`, and `@bobby/runtime`.
+Whitelisted runtime externals are provided from `lib/micro-metro-runtime.ts`. Exact dependency names listed in `package.json` are exposed as package-level externals, plus `react/jsx-runtime` and `@bobby/runtime`.
 
 ## Template Source Files
 

@@ -33,14 +33,7 @@ Bundling starts in `lib/mini-app-bundler.ts`:
 4. Bobby saves successful bundles and evaluates them through `lib/micro-metro-runtime.ts`.
 5. `components/generated-app-host.tsx` mounts the generated root component from shared render state or from the latest saved bundle.
 
-The generated bundle receives these whitelisted externals from Bobby:
-
-- `react`
-- `react/jsx-runtime`
-- `react-native`
-- `react-native-safe-area-context`
-- `expo-haptics`
-- `@bobby/runtime`
+The generated bundle receives package-level externals from Bobby. Exact dependency names listed in `package.json` are provided through `lib/micro-metro-runtime.ts`, along with `react/jsx-runtime` and `@bobby/runtime`.
 
 Unsupported package imports and dynamic `require(...)` calls fail with structured diagnostics.
 
