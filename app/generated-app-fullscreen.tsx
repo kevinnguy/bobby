@@ -1,15 +1,19 @@
 import * as Linking from 'expo-linking';
-import { router } from 'expo-router';
+import { type Href, router } from 'expo-router';
 import { useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
 
 import { GeneratedAppHost } from '@/components/generated-app-host';
+import {
+  isGeneratedAppFullscreenHref,
+  readLastViewedRoute,
+} from '@/lib/last-viewed-route';
 
 const DIRECT_FOREGROUND_RETURN_DELAY_MS = 300;
 const RECENT_WIDGET_URL_WINDOW_MS = 1500;
 
 function isGeneratedAppFullscreenUrl(url: string): boolean {
-  return url.includes('generated-app-fullscreen');
+  return isGeneratedAppFullscreenHref(url);
 }
 
 function useReturnToMicroMetroOnDirectForeground() {
@@ -54,8 +58,11 @@ function useReturnToMicroMetroOnDirectForeground() {
           return;
         }
 
-        console.log('[generated-app]', 'Returning to App Settings after direct app foreground');
-        router.replace('/app-settings');
+        const returnHref = readLastViewedRoute() ?? '/';
+        console.log('[generated-app]', 'Returning to last viewed screen after direct app foreground', {
+          returnHref,
+        });
+        router.replace(returnHref as Href);
       }, DIRECT_FOREGROUND_RETURN_DELAY_MS);
     });
 
