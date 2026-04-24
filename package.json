@@ -18,7 +18,6 @@
     "@stripe/stripe-react-native": "0.50.3",
     "expo": "~54.0.33",
     "expo-brightness": "~14.0.8",
-    "expo-calendar": "~15.0.8",
     "expo-cellular": "~8.0.8",
     "expo-constants": "~18.0.13",
     "expo-contacts": "~15.0.11",

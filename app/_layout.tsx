@@ -86,8 +86,11 @@ export default function RootLayout() {
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
       <MicroMetroRenderProvider>
         <Stack>
-          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-          <Stack.Screen name="generated-app-fullscreen" options={{ headerShown: false }} />
+          <Stack.Screen name="(tabs)" options={{ animation: 'fade', headerShown: false }} />
+          <Stack.Screen
+            name="generated-app-fullscreen"
+            options={{ animation: 'fade', headerShown: false }}
+          />
           <Stack.Screen name="modal" options={{ presentation: 'modal', title: 'Modal' }} />
         </Stack>
         <StatusBar style="auto" />

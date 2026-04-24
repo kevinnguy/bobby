@@ -10,6 +10,8 @@ type LastViewedRouteSnapshot = {
 
 const LAST_VIEWED_ROUTE_FILE = 'last-viewed-route.json';
 const GENERATED_APP_FULLSCREEN_ROUTE = '/generated-app-fullscreen';
+const RESTORE_TRANSITION_PARAM = 'restoreTransition';
+const RESTORE_TRANSITION_FADE = 'fade';
 
 function lastViewedRouteFile(): File {
   return new File(Paths.document, LAST_VIEWED_ROUTE_FILE);
@@ -28,11 +30,24 @@ function queryValues(value: RouteParamValue): string[] {
 }
 
 function shouldIncludeQueryParam(pathname: string, key: string): boolean {
+  if (key === RESTORE_TRANSITION_PARAM) {
+    return false;
+  }
+
   if (key === 'appId' && pathname.startsWith('/mini-app/')) {
     return false;
   }
 
   return true;
+}
+
+export function isFadeRestoreTransition(value: RouteParamValue): boolean {
+  return queryValues(value).includes(RESTORE_TRANSITION_FADE);
+}
+
+export function hrefWithFadeRestoreTransition(href: string): string {
+  const separator = href.includes('?') ? '&' : '?';
+  return `${href}${separator}${RESTORE_TRANSITION_PARAM}=${RESTORE_TRANSITION_FADE}`;
 }
 
 export function routeHrefFromPathname(pathname: string, params: RouteParams): string {

@@ -71,6 +71,15 @@ export default function MiniAppChatScreen() {
 
   useFocusEffect(loadProject);
 
+  const returnToMiniAppList = useCallback(() => {
+    if (router.canGoBack()) {
+      router.back();
+      return;
+    }
+
+    router.replace('/');
+  }, []);
+
   const openSettings = useCallback(() => {
     if (!project) {
       return;
@@ -138,6 +147,16 @@ export default function MiniAppChatScreen() {
       <Stack.Screen
         options={{
           title: project?.name ?? 'Mini App',
+          headerLeft: () => (
+            <Pressable
+              accessibilityLabel="Back to mini-app list"
+              accessibilityRole="button"
+              hitSlop={10}
+              onPress={returnToMiniAppList}
+              style={({ pressed }) => [styles.headerButton, pressed && styles.buttonPressed]}>
+              <IconSymbol name="chevron.left" size={24} color="#0a7ea4" />
+            </Pressable>
+          ),
           headerRight: () => (
             <View style={styles.headerActions}>
               <Pressable

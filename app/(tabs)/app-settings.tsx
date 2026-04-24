@@ -1,5 +1,5 @@
-import { useGlobalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { Stack, router, useGlobalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -28,6 +28,15 @@ export default function AppSettingsScreen() {
   const [sourceText, setSourceText] = useState('');
   const [isDirty, setIsDirty] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const returnToMiniAppList = useCallback(() => {
+    if (router.canGoBack()) {
+      router.back();
+      return;
+    }
+
+    router.replace('/');
+  }, []);
 
   useEffect(() => {
     try {
@@ -71,97 +80,114 @@ export default function AppSettingsScreen() {
   };
 
   return (
-    <ScrollView contentContainerStyle={styles.container}>
-      <ThemedView style={styles.header}>
-        <ThemedText type="title">App Settings</ThemedText>
+    <>
+      <Stack.Screen
+        options={{
+          headerLeft: () => (
+            <Pressable
+              accessibilityLabel="Back to mini-app list"
+              accessibilityRole="button"
+              hitSlop={10}
+              onPress={returnToMiniAppList}
+              style={({ pressed }) => [styles.headerButton, pressed && styles.buttonPressed]}>
+              <IconSymbol name="chevron.left" size={24} color="#0a7ea4" />
+            </Pressable>
+          ),
+        }}
+      />
+
+      <ScrollView contentContainerStyle={styles.container}>
+        <ThemedView style={styles.header}>
+          <ThemedText type="title">App Settings</ThemedText>
+          {project ? (
+            <>
+              <ThemedText type="subtitle">{project.name}</ThemedText>
+              <ThemedText style={styles.description}>{project.description}</ThemedText>
+              <ThemedText style={styles.mono}>{project.nativeRoot}</ThemedText>
+            </>
+          ) : (
+            <ThemedText style={styles.description}>No mini-app is selected.</ThemedText>
+          )}
+        </ThemedView>
+
+        {error ? (
+          <ThemedView style={[styles.section, styles.errorSection]}>
+            <ThemedText type="defaultSemiBold">Error</ThemedText>
+            <ThemedText>{error}</ThemedText>
+          </ThemedView>
+        ) : null}
+
         {project ? (
           <>
-            <ThemedText type="subtitle">{project.name}</ThemedText>
-            <ThemedText style={styles.description}>{project.description}</ThemedText>
-            <ThemedText style={styles.mono}>{project.nativeRoot}</ThemedText>
-          </>
-        ) : (
-          <ThemedText style={styles.description}>No mini-app is selected.</ThemedText>
-        )}
-      </ThemedView>
+            <ThemedView style={styles.section}>
+              <ThemedText type="defaultSemiBold">Files</ThemedText>
+              <View style={styles.choiceRow}>
+                {project.fileNames.map((fileName) => (
+                  <Pressable
+                    accessibilityRole="button"
+                    key={fileName}
+                    onPress={() => selectFile(fileName)}
+                    style={({ pressed }) => [
+                      styles.fileChoice,
+                      selectedFileName === fileName && styles.choiceSelected,
+                      pressed && styles.choicePressed,
+                    ]}>
+                    <IconSymbol
+                      name="doc.text"
+                      size={16}
+                      color={selectedFileName === fileName ? '#ffffff' : '#53606b'}
+                    />
+                    <ThemedText
+                      style={[
+                        styles.fileChoiceText,
+                        selectedFileName === fileName && styles.choiceTextSelected,
+                      ]}>
+                      {fileName}
+                    </ThemedText>
+                  </Pressable>
+                ))}
+              </View>
+            </ThemedView>
 
-      {error ? (
-        <ThemedView style={[styles.section, styles.errorSection]}>
-          <ThemedText type="defaultSemiBold">Error</ThemedText>
-          <ThemedText>{error}</ThemedText>
-        </ThemedView>
-      ) : null}
-
-      {project ? (
-        <>
-          <ThemedView style={styles.section}>
-            <ThemedText type="defaultSemiBold">Files</ThemedText>
-            <View style={styles.choiceRow}>
-              {project.fileNames.map((fileName) => (
+            <ThemedView style={styles.section}>
+              <View style={styles.editorHeader}>
+                <View style={styles.editorTitle}>
+                  <ThemedText type="defaultSemiBold">{selectedFileName}</ThemedText>
+                  <ThemedText style={styles.dirtyLabel}>
+                    {isDirty ? 'Unsaved changes' : 'Saved'}
+                  </ThemedText>
+                </View>
                 <Pressable
                   accessibilityRole="button"
-                  key={fileName}
-                  onPress={() => selectFile(fileName)}
+                  disabled={!isDirty}
+                  onPress={saveSource}
                   style={({ pressed }) => [
-                    styles.fileChoice,
-                    selectedFileName === fileName && styles.choiceSelected,
-                    pressed && styles.choicePressed,
+                    styles.saveButton,
+                    pressed && styles.buttonPressed,
+                    !isDirty && styles.buttonDisabled,
                   ]}>
-                  <IconSymbol
-                    name="doc.text"
-                    size={16}
-                    color={selectedFileName === fileName ? '#ffffff' : '#53606b'}
-                  />
-                  <ThemedText
-                    style={[
-                      styles.fileChoiceText,
-                      selectedFileName === fileName && styles.choiceTextSelected,
-                    ]}>
-                    {fileName}
-                  </ThemedText>
+                  <IconSymbol name="square.and.arrow.down" size={18} color="#0a7ea4" />
+                  <ThemedText style={styles.saveButtonText}>Save</ThemedText>
                 </Pressable>
-              ))}
-            </View>
-          </ThemedView>
-
-          <ThemedView style={styles.section}>
-            <View style={styles.editorHeader}>
-              <View style={styles.editorTitle}>
-                <ThemedText type="defaultSemiBold">{selectedFileName}</ThemedText>
-                <ThemedText style={styles.dirtyLabel}>
-                  {isDirty ? 'Unsaved changes' : 'Saved'}
-                </ThemedText>
               </View>
-              <Pressable
-                accessibilityRole="button"
-                disabled={!isDirty}
-                onPress={saveSource}
-                style={({ pressed }) => [
-                  styles.saveButton,
-                  pressed && styles.buttonPressed,
-                  !isDirty && styles.buttonDisabled,
-                ]}>
-                <IconSymbol name="square.and.arrow.down" size={18} color="#0a7ea4" />
-                <ThemedText style={styles.saveButtonText}>Save</ThemedText>
-              </Pressable>
-            </View>
-            <TextInput
-              autoCapitalize="none"
-              autoCorrect={false}
-              multiline
-              onChangeText={(nextText) => {
-                setSourceText(nextText);
-                setIsDirty(true);
-              }}
-              scrollEnabled
-              style={styles.editor}
-              textAlignVertical="top"
-              value={sourceText}
-            />
-          </ThemedView>
-        </>
-      ) : null}
-    </ScrollView>
+              <TextInput
+                autoCapitalize="none"
+                autoCorrect={false}
+                multiline
+                onChangeText={(nextText) => {
+                  setSourceText(nextText);
+                  setIsDirty(true);
+                }}
+                scrollEnabled
+                style={styles.editor}
+                textAlignVertical="top"
+                value={sourceText}
+              />
+            </ThemedView>
+          </>
+        ) : null}
+      </ScrollView>
+    </>
   );
 }
 
@@ -169,6 +195,12 @@ const styles = StyleSheet.create({
   container: {
     gap: 18,
     padding: 20,
+  },
+  headerButton: {
+    alignItems: 'center',
+    height: 36,
+    justifyContent: 'center',
+    width: 36,
   },
   header: {
     gap: 8,

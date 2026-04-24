@@ -5,6 +5,7 @@ import { AppState } from 'react-native';
 
 import { GeneratedAppHost } from '@/components/generated-app-host';
 import {
+  hrefWithFadeRestoreTransition,
   isGeneratedAppFullscreenHref,
   readLastViewedRoute,
 } from '@/lib/last-viewed-route';
@@ -58,7 +59,7 @@ function useReturnToMicroMetroOnDirectForeground() {
           return;
         }
 
-        const returnHref = readLastViewedRoute() ?? '/';
+        const returnHref = hrefWithFadeRestoreTransition(readLastViewedRoute() ?? '/');
         console.log('[generated-app]', 'Returning to last viewed screen after direct app foreground', {
           returnHref,
         });
