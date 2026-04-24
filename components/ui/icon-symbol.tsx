@@ -17,6 +17,9 @@ const MAPPING = {
   'house.fill': 'home',
   'paperplane.fill': 'send',
   'play.fill': 'play-arrow',
+  'doc.text': 'description',
+  'square.and.arrow.down': 'save',
+  'arrow.counterclockwise': 'refresh',
   'chevron.left.forwardslash.chevron.right': 'code',
   'chevron.right': 'chevron-right',
 } as IconMapping;

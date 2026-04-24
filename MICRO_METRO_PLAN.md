@@ -234,22 +234,24 @@ Exit criteria: serialized bundle can run in a JS test harness with mocked `react
 - [x] Add native module wrapper.
 - [x] Expose `bundleProject(projectRoot, entryFile)` to JS.
 - [x] Add one integration screen in Bobby for manual bundling.
+- [x] Validate generated Pods integration in a full iOS simulator app build.
+- [x] Validate `BobbyMicroMetro` against the generic iOS device SDK.
 
-Exit criteria: Bobby can request a bundle from Rust on an iOS simulator.
+Exit criteria: Bobby can request a bundle from Rust on an iOS simulator. The build/link path is validated; a manual simulator runtime smoke test is still needed.
 
 ### Phase 5: Bundle Loader
 
-- [ ] Define `globalThis.__BOBBY_GENERATED_EXTERNALS__`.
-- [ ] Define `globalThis.__BOBBY_REGISTER_GENERATED_APP__`.
-- [ ] Evaluate generated bundle from native code or a dedicated runtime hook.
-- [ ] Render the registered generated root component.
+- [x] Define `globalThis.__BOBBY_GENERATED_EXTERNALS__`.
+- [x] Define `globalThis.__BOBBY_REGISTER_GENERATED_APP__`.
+- [x] Evaluate generated bundle from native code or a dedicated runtime hook.
+- [x] Render the registered generated root component.
 - [ ] Reset generated app state when leaving the app.
 
-Exit criteria: a generated hello-world React Native app renders from on-device bundled source.
+Exit criteria: a generated hello-world React Native app renders from on-device bundled source. The loader path is implemented; manual simulator interaction is still needed for runtime validation.
 
 ### Phase 6: Todo App Spike
 
-- [ ] Generate a todo app project with at least three files.
+- [x] Generate a todo app project with at least three files.
 - [ ] Bundle it on device.
 - [ ] Render it full-screen.
 - [ ] Persist todo state through Bobby runtime APIs.
@@ -322,12 +324,12 @@ V0 is useful when:
 
 ## Immediate Next Steps
 
-1. Run Expo prebuild/Pods and validate the `BobbyMicroMetro` module in an iOS simulator build.
-2. Define the generated app loader globals in Bobby.
-3. Render the registered root component from a bundled fixture.
-4. Add a realistic `todo_app` fixture and bundle it through the CLI.
+1. Run the app in an iOS simulator and tap both generated apps on the Micro Metro screen to smoke-test seed, edit, bundle, and render.
+2. Promote the rendered generated app view from an inline debug frame to a full-screen generated-app surface.
+3. Persist todo state through Bobby runtime APIs.
+4. Add a deep link path for `bobby://apps/<id>`.
 5. Measure bundle time for current fixtures.
-6. Add device target build verification after installing `aarch64-apple-ios`.
+6. Tighten the CocoaPods Rust script outputs/release-path handling so Xcode stops warning that the script runs every build.
 
 ## References
 
@@ -350,3 +352,5 @@ V0 is useful when:
 - 2026-04-24: Added the Rust `staticlib` C ABI, public C header, FFI JSON response tests, and verified the library builds for `aarch64-apple-ios-sim` with the rustup stable toolchain.
 - 2026-04-24: Added a local Expo iOS module wrapper, Objective-C++ C-string bridge, TypeScript wrapper, and CocoaPods script phase that builds and links the Rust static library.
 - 2026-04-24: Added a Micro Metro debug screen that writes a generated TSX fixture to documents storage and calls the native `bundleProject` bridge.
+- 2026-04-24: Ran Expo prebuild and CocoaPods integration, fixed app-level Rust archive linking, generated a universal simulator `libmicro_metro.a`, and verified full iOS simulator app build plus generic iOS device `BobbyMicroMetro` build.
+- 2026-04-24: Added seeded document-backed JavaScript projects for a Todo List and Timer App, basic source editing, save/reset controls, bundle invocation, and inline rendering through the generated bundle globals.
