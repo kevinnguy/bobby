@@ -1,0 +1,1 @@
+{"description":"Expo native module bridge for Bobby Playlist (Brave-core Playlist architecture).","license":"UNLICENSED","main":"src/index.ts","name":"@bobby/bobby-playlist-ios","private":true,"types":"src/index.ts","version":"0.1.0"}
