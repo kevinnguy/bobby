@@ -5,7 +5,10 @@ import {
   downloadPlaylistItem,
   isBobbyPlaylistAvailable,
   listPlaylistItems,
+  onPlaylistProgress,
+  onPlaylistStateChange,
   playPlaylistItem,
+  restorePlaylistSession,
   type PlaylistItem,
 } from "../../modules/bobby-playlist-ios/src/index";
 
@@ -25,6 +28,7 @@ function isYouTubeLink(input: string): boolean {
 export default function PlaylistScreen() {
   const [draft, setDraft] = useState("");
   const [items, setItems] = useState<PlaylistItem[]>([]);
+  const [progress, setProgress] = useState<Record<string, number>>({});
   const [watchlist, setWatchlist] = useState<WatchlistItem[]>([]);
   const [notice, setNotice] = useState("");
 
@@ -37,7 +41,31 @@ export default function PlaylistScreen() {
   }
 
   useEffect(function load() {
-    void refresh();
+    if (!isBobbyPlaylistAvailable()) {
+      setNotice("BobbyPlaylist native module is not available in this build. Run npm run ios.");
+      return undefined;
+    }
+    void restorePlaylistSession().then(refresh);
+    const progressSub = onPlaylistProgress(function handleProgress(event) {
+      setProgress(function update(current) {
+        return { ...current, [event.id]: event.percentComplete };
+      });
+    });
+    const stateSub = onPlaylistStateChange(function handleState(event) {
+      if (event.state === "cached") {
+        setProgress(function update(current) {
+          return { ...current, [event.id]: 1 };
+        });
+      }
+      if (event.state === "invalid") {
+        setNotice("Download failed" + (event.error ? ": " + event.error : "."));
+      }
+      void refresh();
+    });
+    return function cleanup() {
+      progressSub.remove();
+      stateSub.remove();
+    };
   }, []);
 
   async function add() {
@@ -66,7 +94,7 @@ export default function PlaylistScreen() {
       const item = await downloadPlaylistItem(input, input, input, "video/mp4");
       setItems(function append(list) { return [item, ...list]; });
       setDraft("");
-      setNotice("Download started / saved. Refresh to see cache state.");
+      setNotice("Download started. Progress will update from native events.");
       await refresh();
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
@@ -106,7 +134,11 @@ export default function PlaylistScreen() {
             <View key={item.id} style={styles.row}>
               <View style={styles.rowMain}>
                 <Text style={styles.rowTitle}>{item.name}</Text>
-                <Text style={styles.rowMeta}>{item.cacheState} — {item.mediaSrc}</Text>
+                <Text style={styles.rowMeta}>
+                  {item.cacheState}
+                  {progress[item.id] != null ? " — " + Math.round(progress[item.id] * 100) + "%" : ""}
+                  {" — "}{item.mediaSrc}
+                </Text>
               </View>
               <Pressable onPress={function play() { void playPlaylistItem(item.id); }}>
                 <Text style={styles.actionText}>Play</Text>

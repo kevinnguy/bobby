@@ -38,6 +38,13 @@ public class BobbyPlaylistModule: Module {
   public func definition() -> ModuleDefinition {
     Name("BobbyPlaylist")
 
+    // Brave-style progress/state events, wired in this finished slice.
+    Events("onDownloadProgress", "onDownloadStateChanged")
+
+    AsyncFunction("restoreSession") { () in
+      await self.restorePendingDownloads()
+    }
+
     AsyncFunction("listItems") { () -> [[String: Any]] in
       await self.loadCatalog()
       return self.items.map { self.dictionary(for: $0) }
@@ -190,7 +197,17 @@ public class BobbyPlaylistModule: Module {
     return isStale ? nil : url.absoluteString
   }
 
-  private func markCached(itemId: String, fileURL: URL) async {
+  fileprivate func sendProgress(itemId: String, percentComplete: Double) {
+    sendEvent("onDownloadProgress", ["id": itemId, "percentComplete": percentComplete])
+  }
+
+  fileprivate func sendState(itemId: String, state: String, error: String? = nil) {
+    var payload: [String: Any] = ["id": itemId, "state": state]
+    if let error { payload["error"] = error }
+    sendEvent("onDownloadStateChanged", payload)
+  }
+
+  fileprivate func markCached(itemId: String, fileURL: URL) async {
     await loadCatalog()
     guard let index = items.firstIndex(where: { $0.id == itemId }) else { return }
     items[index].cacheState = "cached"
@@ -199,14 +216,28 @@ public class BobbyPlaylistModule: Module {
       items[index].bookmarkDataBase64 = bookmark.base64EncodedString()
     }
     await saveCatalog()
+    sendState(itemId: itemId, state: "cached")
   }
 
-  private func markInvalid(itemId: String) async {
+  fileprivate func markInvalid(itemId: String, error: String? = nil) async {
     await loadCatalog()
     if let index = items.firstIndex(where: { $0.id == itemId }) {
+      // Do not downgrade an item that already finished downloading;
+      // didCompleteWithError can fire after a successful finish.
+      guard items[index].cacheState != "cached" else { return }
       items[index].cacheState = "invalid"
       await saveCatalog()
     }
+    sendState(itemId: itemId, state: "invalid", error: error)
+  }
+
+  fileprivate func markInProgress(itemId: String) async {
+    await loadCatalog()
+    if let index = items.firstIndex(where: { $0.id == itemId }) {
+      items[index].cacheState = "inProgress"
+      await saveCatalog()
+    }
+    sendState(itemId: itemId, state: "inProgress")
   }
 
   // MARK: - Downloads
@@ -221,52 +252,152 @@ public class BobbyPlaylistModule: Module {
     return session
   }
 
+  private func fileSessionValue() -> URLSession {
+    if let session = fileSession { return session }
+    let delegate = BobbyPlaylistFileDelegate(module: self)
+    fileDelegate = delegate
+    let session = URLSession(configuration: .default, delegate: delegate, delegateQueue: .main)
+    fileSession = session
+    return session
+  }
+
+  private func restorePendingDownloads() async {
+    // Brave PlaylistDownloadManager.restoreSession equivalent:
+    // re-associate background HLS tasks that survived app restarts.
+    let session = hlsSessionValue()
+    let tasks = await withCheckedContinuation { (continuation: CheckedContinuation<[URLSessionTask], Never>) in
+      session.getAllTasks { tasks in continuation.resume(returning: tasks) }
+    }
+    await loadCatalog()
+    for task in tasks {
+      guard let itemId = task.taskDescription,
+            task.state != .completed else { continue }
+      await markInProgress(itemId: itemId)
+    }
+  }
+
   private func downloadHLSAsset(_ url: URL, itemId: String) async throws {
     let session = hlsSessionValue()
     let asset = AVURLAsset(url: url)
-    // TODO: restore pending AVAssetDownloadTasks on launch, as Brave does
-    // in PlaylistDownloadManager.restoreSession.
     guard let task = session.makeAssetDownloadTask(asset: asset, assetTitle: itemId, assetArtworkData: nil, options: nil) else {
       await markInvalid(itemId: itemId)
       throw NSError(domain: "BobbyPlaylist", code: 4, userInfo: [NSLocalizedDescriptionKey: "Could not create HLS download task."])
     }
     task.taskDescription = itemId
     task.resume()
-    // The delegate completes the item via markCached when the
-    // AVAssetDownloadDelegate callback reports the finished location.
-    // This first slice returns after starting the task; the UI should
-    // poll listItems for cacheState. See README open items.
+    sendState(itemId: itemId, state: "inProgress")
+    // Completion, progress, and errors are now handled by
+    // BobbyPlaylistHLSDelegate below; the UI listens for
+    // onDownloadProgress / onDownloadStateChanged instead of polling.
   }
 
   private func downloadFileAsset(_ url: URL, itemId: String) async throws {
-    guard let dir = await Self.playlistDirectory() else {
+    guard let _ = await Self.playlistDirectory() else {
       await markInvalid(itemId: itemId)
       throw NSError(domain: "BobbyPlaylist", code: 5, userInfo: [NSLocalizedDescriptionKey: "Playlist directory unavailable."])
     }
-    let dest = dir.appendingPathComponent(UUID().uuidString + "-" + url.lastPathComponent)
-    let session = URLSession.shared
-    let (tempURL, _) = try await session.download(from: url)
-    try FileManager.default.moveItem(at: tempURL, to: dest)
-    await markCached(itemId: itemId, fileURL: dest)
+    let session = fileSessionValue()
+    let task = session.downloadTask(with: url)
+    task.taskDescription = itemId
+    task.resume()
+    sendState(itemId: itemId, state: "inProgress")
+    // Completion, progress, and errors are handled by
+    // BobbyPlaylistFileDelegate below.
   }
 }
 
-// Minimal delegates. Full Brave-style progress reporting
-// (onDownloadProgressUpdate / onDownloadStateChanged) is an
-// explicit follow-up: wire these to Expo module events.
+// HLS delegate: progress from loaded time ranges, completion from
+// didFinishDownloadingTo, errors from didCompleteWithError.
+// The downloaded location for an HLS asset is a directory/package;
+// its bookmark is what localAssetURL resolves for AVPlayer.
 private class BobbyPlaylistHLSDelegate: NSObject, AVAssetDownloadDelegate {
   weak var module: BobbyPlaylistModule?
   init(module: BobbyPlaylistModule) { self.module = module }
-  func urlSession(_ session: URLSession, assetDownloadTask: AVAssetDownloadTask, didFinishDownloadingTo location: URL) {
-    // Location handling + markCached is intentionally left as the
-    // next implementation step, with the file delegate below as the
-    // completed reference path. See README.
-    _ = location
-    _ = assetDownloadTask
+
+  func urlSession(
+    _ session: URLSession,
+    assetDownloadTask: AVAssetDownloadTask,
+    didLoad timeRange: CMTimeRange,
+    totalTimeRangesLoaded loadedTimeRanges: [NSValue],
+    timeRangeExpectedToLoad: CMTimeRange
+  ) {
+    guard let itemId = assetDownloadTask.taskDescription else { return }
+    let loaded = loadedTimeRanges.reduce(0.0) { partial, value in
+      partial + CMTimeGetSeconds(value.timeRangeValue.duration)
+    }
+    let expected = CMTimeGetSeconds(timeRangeExpectedToLoad.duration)
+    guard expected > 0 else { return }
+    module?.sendProgress(itemId: itemId, percentComplete: min(1.0, loaded / expected))
+  }
+
+  func urlSession(
+    _ session: URLSession,
+    assetDownloadTask: AVAssetDownloadTask,
+    didFinishDownloadingTo location: URL
+  ) {
+    guard let itemId = assetDownloadTask.taskDescription else { return }
+    Task {
+      await module?.markCached(itemId: itemId, fileURL: location)
+    }
+  }
+
+  func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+    guard let itemId = task.taskDescription, let error else { return }
+    // didFinishDownloadingTo handles success; an error here means failure.
+    // Ignore cancellation-style errors that follow a successful finish.
+    Task {
+      await module?.markInvalid(itemId: itemId, error: error.localizedDescription)
+    }
   }
 }
 
-private class BobbyPlaylistFileDelegate: NSObject {
+// File delegate: progress from bytes written, completion by moving the
+// temp file into Playlist with a unique name, errors via didComplete.
+private class BobbyPlaylistFileDelegate: NSObject, URLSessionDownloadDelegate {
   weak var module: BobbyPlaylistModule?
   init(module: BobbyPlaylistModule) { self.module = module }
+
+  func urlSession(
+    _ session: URLSession,
+    downloadTask: URLSessionDownloadTask,
+    didWriteData bytesWritten: Int64,
+    totalBytesWritten: Int64,
+    totalBytesExpectedToWrite: Int64
+  ) {
+    guard let itemId = downloadTask.taskDescription, totalBytesExpectedToWrite > 0 else { return }
+    module?.sendProgress(itemId: itemId, percentComplete: Double(totalBytesWritten) / Double(totalBytesExpectedToWrite))
+  }
+
+  func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
+    guard let itemId = downloadTask.taskDescription,
+          let originalURL = downloadTask.originalRequest?.url else { return }
+    Task {
+      guard let dir = await BobbyPlaylistModule.playlistDirectoryForDelegate() else {
+        await module?.markInvalid(itemId: itemId, error: "Playlist directory unavailable.")
+        return
+      }
+      let dest = dir.appendingPathComponent(UUID().uuidString + "-" + originalURL.lastPathComponent)
+      do {
+        try FileManager.default.moveItem(at: location, to: dest)
+        await module?.markCached(itemId: itemId, fileURL: dest)
+      } catch {
+        await module?.markInvalid(itemId: itemId, error: error.localizedDescription)
+      }
+    }
+  }
+
+  func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+    guard let itemId = task.taskDescription, let error else { return }
+    Task {
+      await module?.markInvalid(itemId: itemId, error: error.localizedDescription)
+    }
+  }
+}
+
+// Delegate helper: playlistDirectory is private to the module, so expose
+// a file-scoped accessor for the file delegate.
+extension BobbyPlaylistModule {
+  fileprivate static func playlistDirectoryForDelegate() async -> URL? {
+    return await playlistDirectory()
+  }
 }

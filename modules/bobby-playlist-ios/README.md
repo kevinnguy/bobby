@@ -38,13 +38,35 @@ downloaded by this slice.
 5. Test first with a direct HLS sample and a direct mp4 you own or
    have rights to download, not with a YouTube link.
 
+## Finished after the first commit
+
+The first commit (branch `bobby-playlist-slice`, commit
+`001652538c6c1401cd879ee8b9dc18a2b2ed2fc6`) was the draft slice.
+HLS completion and progress wiring, finished locally after that
+commit and not yet pushed, are:
+
+- HLS: `AVAssetDownloadDelegate` progress from loaded time ranges,
+  completion in `didFinishDownloadingTo` (bookmarking the downloaded
+  asset location), errors in `didCompleteWithError`.
+- Files: a `URLSessionDownloadDelegate` with byte progress, temp-file
+  move into Playlist on completion, and error handling.
+- Session restoration: `restoreSession` re-associates background HLS
+  tasks via `getAllTasks`, as Brave does in
+  `PlaylistDownloadManager.restoreSession`.
+- Events: native `onDownloadProgress` / `onDownloadStateChanged`,
+  exposed in the JS bridge via `EventEmitter` and consumed by the
+  playlist screen (per-item percent, cached/invalid updates).
+- Guard: an error callback after a successful finish does not
+  downgrade a `cached` item to `invalid`.
+
 ## Open items for review
 
 - Playback is via a native AVPlayerViewController presented by the
   module (`playLocalAsset`), because Bobby's host externals have no
   video player package. If you prefer expo-video, that is a separate
   dependency + host-externals regeneration step.
-- Background download session restoration (Brave restores pending
-  sessions in AppDelegate) is stubbed as a TODO in the module.
 - No Core Data in this slice; JSON + bookmarks are simpler to review
   and to migrate. Say if you want Core Data exactly like Brave.
+- This finished wiring has not been Xcode-compiled here; it needs
+  `npm run ios` in a dev build to verify, especially the
+  AVAssetDownloadDelegate callbacks and Expo Events wiring.
