@@ -1,7 +1,7 @@
-# BobbyPlaylist — first native slice (DRAFT, not committed)
+# BobbyPlaylist — first native slice (committed on bobby-playlist-slice)
 
 Purpose: Brave-core Playlist architecture, adapted to Bobby's Expo app.
-This slice is for review only. It has not been pushed to kevinnguy/bobby.
+This slice is committed on branch bobby-playlist-slice, second commit 9e68087719e9b4ae88617e7ed6afb16e481389a2. It has not been pushed to main.
 
 ## Brave -> Bobby mapping
 
